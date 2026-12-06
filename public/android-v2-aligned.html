@@ -631,6 +631,74 @@ button,input,select,textarea{font:inherit}
 }
 .change-list li{margin:2px 0}
 .change-field{font-weight:600;color:#1e293b}
+.top-account{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-shrink:0;
+}
+.top-account-label{
+  font-size:12px;
+  font-weight:600;
+  color:#bae6fd;
+  max-width:210px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.top-signout{
+  border:1px solid rgba(255,255,255,.28);
+  border-radius:8px;
+  background:rgba(255,255,255,.12);
+  color:#fff;
+  padding:6px 10px;
+  font-size:12px;
+  font-weight:600;
+  cursor:pointer;
+}
+.top-signout:hover{background:rgba(255,255,255,.2)}
+.auth-wrap{
+  max-width:540px;
+  margin:28px auto;
+  padding:0 16px;
+}
+.auth-card{
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:22px;
+  box-shadow:0 6px 20px rgba(11,48,70,.06);
+}
+.auth-card h1{
+  margin:0 0 6px;
+  font-size:19px;
+  font-weight:700;
+  color:var(--nav);
+}
+.auth-sub{
+  margin:0 0 16px;
+  font-size:13px;
+  color:var(--muted);
+  line-height:1.5;
+}
+.auth-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+.legacy-banner{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  background:#eff8fc;
+  border:1px solid #bae6fd;
+  color:#0c4a6e;
+  border-radius:10px;
+  padding:11px 14px;
+  font-size:12.5px;
+}
 
 /* Responsive Breakpoints */
 @media(max-width:800px){
@@ -641,9 +709,10 @@ button,input,select,textarea{font:inherit}
   .menu-toggle{display:inline-flex;align-items:center}
   .top{flex-wrap:wrap;padding:8px 12px;gap:10px}
   .search{order:3;flex-basis:100%;max-width:none}
+  .top-account-label{display:none}
   .brand-title{font-size:15px}
   .main{padding:14px 12px}
-  .scanbox,.formgrid{grid-template-columns:1fr}
+  .scanbox,.formgrid,.auth-grid{grid-template-columns:1fr}
 }
 @media(max-width:540px){
   .brand-title{font-size:14px}
@@ -694,12 +763,85 @@ button,input,select,textarea{font:inherit}
       <span class="brand-title">Medical Oxygen Cylinder Tracker</span>
     </div>
   </div>
-  <div class="search">
+  <div class="search" id="topSearchWrap">
     <input id="globalSearch" type="search" placeholder="Search cylinder ID, barcode, serial, facility, or location...">
+  </div>
+  <div class="top-account" id="topAccount" style="display:none">
+    <span class="top-account-label" id="topAccountLabel"></span>
+    <button type="button" class="top-signout" id="topSignOutBtn">Sign Out</button>
   </div>
 </header>
 
-<div class="layout">
+<section class="auth-wrap" id="authGateSection">
+  <div class="auth-card" id="authLoadingBox">
+    <h1>Loading Account Session</h1>
+    <p class="auth-sub">Checking your hospital sign-in and offline register cache...</p>
+  </div>
+
+  <div class="auth-card" id="authSignInBox" style="display:none">
+    <h1>Sign-In</h1>
+    <p class="auth-sub">
+      Sign in with Google to sync cylinder scans automatically online whenever internet is available. Approved hospital staff access only their hospital's register; only the National Administrator views all hospitals.
+    </p>
+    <div class="alert-err" id="authErrorBox" style="display:none"></div>
+    <button type="button" class="btn primary" id="googleSignInBtn" style="width:100%;padding:11px 16px;font-size:14px">Sign in with Google</button>
+    <p class="auth-sub" id="authWebViewHint" style="margin:12px 0 0;font-size:12px">
+      If Google Sign-In is blocked inside an embedded APK WebView, open the app URL in Chrome and tap Install App so your hospital session stays cached offline.
+    </p>
+  </div>
+
+  <div class="auth-card" id="authSuspendedBox" style="display:none">
+    <h1>Hospital Access Suspended</h1>
+    <p class="auth-sub" id="suspendedMsg"></p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">
+      <button type="button" class="btn primary" id="suspendedRefreshBtn">Check Status</button>
+      <button type="button" class="btn" id="suspendedSignOutBtn">Sign Out</button>
+    </div>
+  </div>
+
+  <div class="auth-card" id="authRequestBox" style="display:none">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:8px">
+      <div>
+        <h1 style="margin:0">Request Hospital Access</h1>
+        <p class="auth-sub" id="reqUserEmail" style="margin:4px 0 0"></p>
+      </div>
+      <button type="button" class="btn small" id="reqSignOutBtn">Sign Out</button>
+    </div>
+    <div class="notice" id="reqPendingNotice" style="display:none;margin-bottom:12px">
+      Approval pending from the National Administrator. You can update your details below or tap Check Approval.
+    </div>
+    <div class="alert-err" id="reqRejectedNotice" style="display:none"></div>
+    <div class="alert-err" id="reqErrorBox" style="display:none"></div>
+    <div class="notice" id="reqSuccessBox" style="display:none;margin-bottom:12px;background:#ecfdf5;border-color:#a7f3d0;color:#065f46"></div>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+      <div class="field">
+        <label for="reqFacility" class="required">Hospital / Health Facility Name</label>
+        <input id="reqFacility" placeholder="e.g. Port Moresby General Hospital">
+      </div>
+      <div class="auth-grid">
+        <div class="field">
+          <label for="reqProvince" class="required">Province</label>
+          <input id="reqProvince" list="reqProvinceOptions" placeholder="Select PNG province">
+          <datalist id="reqProvinceOptions"></datalist>
+        </div>
+        <div class="field">
+          <label for="reqDistrict" class="required">District</label>
+          <input id="reqDistrict" placeholder="District name">
+        </div>
+      </div>
+      <div class="field">
+        <label for="reqInitials" class="required">Operator Initials</label>
+        <input id="reqInitials" maxlength="10" class="mono" style="text-transform:uppercase" placeholder="e.g. JD">
+      </div>
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:6px">
+        <button type="button" class="btn" id="reqCheckApprovalBtn">Check Approval</button>
+        <button type="button" class="btn primary" id="reqSubmitBtn">Request Hospital Access</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="layout" id="appLayout" style="display:none">
   <aside class="side" id="sideNav" aria-label="Main navigation">
     <div class="side-sticky">
       <small>OPERATIONS</small>
@@ -730,13 +872,21 @@ button,input,select,textarea{font:inherit}
         <span>Show Saved Records</span>
       </button>
 
-      <div class="side-footer-count tabular" id="sidebarCount">0 cylinders saved locally</div>
+      <div class="side-footer-count tabular" id="sidebarCount">0 cylinders in register</div>
     </div>
   </aside>
 
   <main class="main">
 
     <input type="file" id="csvFile" class="fileinput" accept=".csv,text/csv">
+
+    <div id="legacyUploadBanner" class="legacy-banner" style="display:none">
+      <span id="legacyUploadMsg"></span>
+      <div style="display:flex;gap:8px;flex-shrink:0">
+        <button type="button" class="btn small" id="legacyDismissBtn">Dismiss</button>
+        <button type="button" class="btn small primary" id="legacyUploadBtn">Upload Local Records</button>
+      </div>
+    </div>
 
     <div id="dashboardHiddenNotice" class="notice" style="display:none">
       Dashboard records are hidden, but your saved data is still retained. Choose "Show Saved Records" from the menu to display it again.
@@ -1031,6 +1181,18 @@ button,input,select,textarea{font:inherit}
 
 const STORE_KEY='oxygenCylinderRecords';
 const DASHBOARD_HIDDEN_KEY='oxygenCylinderDashboardHidden';
+const AUTH_CACHE_KEY='oxygenCylinderAuthScope';
+const PENDING_QUEUE_KEY='oxygenCylinderPendingSyncQueue';
+const NATIONAL_ADMIN_EMAIL='themorpen@gmail.com';
+const FIREBASE_CONFIG={
+  projectId:'project-1560a551-adcf-45a5-b12',
+  appId:'1:247966367525:web:d67175ca3f0677a2f3e4cc',
+  apiKey:'AIzaSyDGdbPr9_SLNaXkDs9z2-4SlXwl9EsmJ6I',
+  authDomain:'project-1560a551-adcf-45a5-b12.firebaseapp.com',
+  firestoreDatabaseId:'ai-studio-medicalgascylind-0500f8a0-63ad-409e-ae8c-c4e359fac24d',
+  storageBucket:'project-1560a551-adcf-45a5-b12.firebasestorage.app',
+  messagingSenderId:'247966367525'
+};
 const STANDARD_CYLINDERS={G:3400,E:680,C:300};
 const STANDARD_FULL_PRESSURE=20000;
 
@@ -1079,8 +1241,10 @@ const AMENDMENT_FIELD_LABELS={
 
 const $=id=>document.getElementById(id);
 const modal=$('registerModal'),toast=$('toast');
-let records=[],dashboardHidden=false,currentPage=1,editingId=null,movementRecordId=null;
+let records=[],lastSyncedRecords=[],dashboardHidden=false,currentPage=1,editingId=null,movementRecordId=null;
 let stream=null,detector=null,scanning=false,rafId=null,toastTimer=null,lastPreviewUrl=null;
+let authReady=false,currentUser=null,isAdmin=false,userProfile=null,accessRequestDoc=null,authErrorMsg='';
+let fbApi=null,fbInitializing=false,cloudUnsub=null,flushingQueue=false,legacyLocalRecords=[];
 const PAGE_SIZE=25;
 const OTHER_PAIRS=[
   ['owner','ownerOther'],['gasType','gasTypeOther'],['source','sourceOther'],
@@ -1321,16 +1485,138 @@ function normalizeLoadedRecord(raw){
   return base;
 }
 
-function loadStore(){
+function toHospitalId(facilityName){
+  const slug=String(facilityName||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,84);
+  return slug.length>=2?slug:'hospital-facility';
+}
+function toCylinderDocId(hospitalId,cylinderId){
+  const h=toHospitalId(hospitalId).slice(0,60);
+  const c=String(cylinderId||'CYL').trim().replace(/[^a-zA-Z0-9_-]/g,'-').replace(/-+/g,'-').slice(0,60);
+  return (h+'__'+(c||'CYL')).slice(0,128);
+}
+function cloudCacheKey(uid){
+  return 'oxygenCylinderCloudCache_'+(uid||'guest');
+}
+function pendingQueueKey(uid){
+  return PENDING_QUEUE_KEY+'_'+(uid||'guest');
+}
+function stripCloudMeta(rec){
+  const copy={...rec};
+  delete copy._docId;
+  delete copy._hospitalId;
+  delete copy._hospitalName;
+  return copy;
+}
+function scopeRecordForCurrentUser(rec){
+  if(!isAdmin&&userProfile){
+    const hId=userProfile.hospitalId,hName=userProfile.hospitalName;
+    return {
+      ...rec,
+      province:userProfile.province,
+      district:userProfile.district,
+      facility:hName,
+      _hospitalId:hId,
+      _hospitalName:hName,
+      _docId:rec._docId||toCylinderDocId(hId,rec.cylinder_id)
+    };
+  }
+  const hId=rec._hospitalId||toHospitalId(rec.facility||'National');
+  const hName=rec._hospitalName||rec.facility||'National';
+  return {
+    ...rec,
+    _hospitalId:hId,
+    _hospitalName:hName,
+    _docId:rec._docId||toCylinderDocId(hId,rec.cylinder_id)
+  };
+}
+function readPendingQueue(uid){
+  try{
+    const parsed=JSON.parse(localStorage.getItem(pendingQueueKey(uid))||'{}');
+    return parsed&&typeof parsed==='object'&&!Array.isArray(parsed)?parsed:{};
+  }catch{return {}}
+}
+function writePendingQueue(uid,queue){
+  try{localStorage.setItem(pendingQueueKey(uid),JSON.stringify(queue))}catch{}
+}
+function applyPendingQueueOverlay(baseRecords){
+  if(!currentUser)return baseRecords;
+  const queue=readPendingQueue(currentUser.uid);
+  const entries=Object.entries(queue);
+  if(!entries.length)return baseRecords;
+  const map=new Map();
+  baseRecords.forEach(r=>{
+    const scoped=scopeRecordForCurrentUser(r);
+    map.set(scoped._docId,scoped);
+  });
+  entries.forEach(([docId,item])=>{
+    if(item&&item.action==='delete')map.delete(docId);
+    else if(item&&item.action==='upsert'&&item.record){
+      map.set(docId,scopeRecordForCurrentUser(item.record));
+    }
+  });
+  return [...map.values()].sort((a,b)=>new Date(b.last_updated||b.date_scanned||0).getTime()-new Date(a.last_updated||a.date_scanned||0).getTime());
+}
+function loadLegacyLocal(){
   try{
     const parsed=JSON.parse(localStorage.getItem(STORE_KEY)||'[]');
-    records=Array.isArray(parsed)?parsed.map(normalizeLoadedRecord):[];
-  }catch{records=[]}
+    legacyLocalRecords=Array.isArray(parsed)?parsed.map(normalizeLoadedRecord).filter(r=>r.cylinder_id&&r.barcode_qr):[];
+  }catch{legacyLocalRecords=[]}
+  updateLegacyBanner();
+}
+function updateLegacyBanner(){
+  const el=$('legacyUploadBanner');
+  if(!el)return;
+  if(!legacyLocalRecords.length||!canAccessApp()){el.style.display='none';return}
+  $('legacyUploadMsg').textContent=`Found ${legacyLocalRecords.length} offline browser record(s) saved locally before cloud sync. Upload them to your ${isAdmin?'national':'hospital'} register or dismiss.`;
+  el.style.display='flex';
+}
+function loadStore(){
   try{dashboardHidden=localStorage.getItem(DASHBOARD_HIDDEN_KEY)==='true'}catch{dashboardHidden=false}
+  if(!currentUser){records=[];lastSyncedRecords=[];return}
+  try{
+    const parsed=JSON.parse(localStorage.getItem(cloudCacheKey(currentUser.uid))||'[]');
+    const base=Array.isArray(parsed)?parsed.map(r=>scopeRecordForCurrentUser(normalizeLoadedRecord(r))):[];
+    records=applyPendingQueueOverlay(base);
+    lastSyncedRecords=JSON.parse(JSON.stringify(records));
+  }catch{records=[];lastSyncedRecords=[]}
 }
 function saveStore(){
+  if(!currentUser){say('Sign in with an approved hospital account to save changes.');return false}
   try{
-    localStorage.setItem(STORE_KEY,JSON.stringify(records));
+    const scoped=records.map(scopeRecordForCurrentUser);
+    const prevMap=new Map();
+    lastSyncedRecords.forEach(r=>{
+      const s=scopeRecordForCurrentUser(r);
+      prevMap.set(s._docId,s);
+    });
+    const nextMap=new Map();
+    scoped.forEach(r=>nextMap.set(r._docId,r));
+
+    const queue=readPendingQueue(currentUser.uid);
+    prevMap.forEach((_,docId)=>{
+      if(!nextMap.has(docId)){
+        queue[docId]={action:'delete',docId,updatedAt:Date.now()};
+      }
+    });
+    nextMap.forEach((rec,docId)=>{
+      const prev=prevMap.get(docId);
+      if(!prev||JSON.stringify(stripCloudMeta(prev))!==JSON.stringify(stripCloudMeta(rec))){
+        queue[docId]={
+          action:'upsert',
+          docId,
+          hospitalId:rec._hospitalId,
+          hospitalName:rec._hospitalName,
+          record:stripCloudMeta(rec),
+          updatedAt:Date.now()
+        };
+      }
+    });
+
+    records=scoped;
+    lastSyncedRecords=JSON.parse(JSON.stringify(scoped));
+    writePendingQueue(currentUser.uid,queue);
+    localStorage.setItem(cloudCacheKey(currentUser.uid),JSON.stringify(scoped));
+    void flushPendingSyncQueue();
     return true;
   }catch{
     say('Warning: browser storage is full or unavailable. Changes were not saved.');
@@ -1495,7 +1781,7 @@ function render(){
   $('dashboardHiddenNotice').style.display=dashboardHidden?'block':'none';
   $('sideBlankDashboard').style.display=dashboardHidden?'none':'flex';
   $('sideShowRecords').style.display=dashboardHidden?'flex':'none';
-  $('sidebarCount').textContent=records.length+' '+(records.length===1?'cylinder':'cylinders')+' saved locally';
+  $('sidebarCount').textContent=records.length+' '+(records.length===1?'cylinder':'cylinders')+' in register';
 
   const activeRecords=dashboardHidden?[]:records;
   const query=val('globalSearch');
@@ -1597,6 +1883,7 @@ function render(){
 }
 
 /* ---------- Modal Form Setup & Sync ---------- */
+$('reqProvinceOptions').innerHTML=Object.keys(PROVINCE_CODES).map(x=>`<option value="${safe(x)}"></option>`).join('');
 $('entryProvinceOptions').innerHTML=Object.keys(PROVINCE_CODES).map(x=>`<option value="${safe(x)}"></option>`).join('');
 $('department').innerHTML=STANDARD_UNITS.map(x=>`<option value="${safe(x)}">${safe(x)}</option>`).join('');
 $('servicePoint').innerHTML='<option value="" disabled>Select destination</option>'+STANDARD_UNITS.map(x=>`<option value="${safe(x)}">${safe(x)}</option>`).join('');
@@ -1749,6 +2036,9 @@ function applyModalFieldLocks(mode){
     else if(mode==='edit')el.disabled=EDIT_LOCKED.has(el.id);
     else el.disabled=false;
   });
+  if(!isAdmin&&userProfile){
+    ['province','district','facility'].forEach(id=>{if($(id))$(id).disabled=true});
+  }
   $('startCamera').disabled=(mode==='move');
   $('uploadBarcodeImage').disabled=(mode==='move');
   $('lookupBarcodeBtn').style.display=(mode==='register')?'inline-flex':'none';
@@ -1766,6 +2056,11 @@ function resetRegistrationForm(){
   $('owner').value='BOC';$('gasType').value='Medical Oxygen';$('source').value='BOC';$('size').value='G';
   $('department').value='Central Cylinder Store';$('servicePoint').value='';
   $('contentStatus').value='Full';$('operationalStatus').value='Delivery';$('condition').value='Serviceable';
+  if(!isAdmin&&userProfile){
+    $('province').value=userProfile.province||'';
+    $('district').value=userProfile.district||'';
+    $('facility').value=userProfile.hospitalName||'';
+  }
   $('barcodeImageFile').value='';$('barcodeImagePreview').removeAttribute('src');$('barcodeImagePreview').style.display='none';$('imageScanStatus').textContent='';
   applyModalFieldLocks('register');
 }
@@ -2445,9 +2740,10 @@ function importCSV(f){
       if(!matrix.length)throw Error('CSV file is empty.');
       const headers=matrix[0].map(x=>x.trim().toLowerCase());
       const isEvents=headers.includes('transaction_id')&&headers.includes('from_location');
+      const scopeImported=list=>(!isAdmin&&userProfile)?list.map(r=>({...r,province:userProfile.province,district:userProfile.district,facility:userProfile.hospitalName})):list;
       if(isEvents){
         const res=parseMergeImport(matrix,true),prev=records;
-        records=res.records;
+        records=scopeImported(res.records);
         if(!saveStore()){records=prev;return}
         currentPage=1;if(dashboardHidden)setDashboardHidden(false);else render();
         return say(`Import complete: ${res.added} new events added, ${res.skipped} duplicate(s) skipped.`);
@@ -2455,8 +2751,8 @@ function importCSV(f){
       const hasStdReq=['cylinder_id','barcode_qr','province','district','facility'].every(c=>headers.includes(c));
       const isStd=hasStdReq&&!headers.includes('reference_volume_l')&&(headers.includes('movement_history')||headers.includes('event_type')||headers.includes('movement_started_date')||headers.includes('hydrostatic_test_date'));
       if(isStd){
-        const imported=parseStandardImport(matrix);
-        if(records.length&&!confirm(`Replace all ${records.length} saved cylinder records and movement history with ${imported.length} record(s) from this CSV?`))return say('Import cancelled; saved data was not changed.');
+        const imported=scopeImported(parseStandardImport(matrix));
+        if(records.length&&!confirm(`Replace all ${records.length} synced cylinder records and movement history with ${imported.length} record(s) from this CSV?`))return say('Import cancelled; saved data was not changed.');
         const prev=records;records=imported;
         if(!saveStore()){records=prev;render();throw Error('Imported data could not be saved.')}
         if(dashboardHidden)setDashboardHidden(false);else resetDashboardView();
@@ -2464,7 +2760,7 @@ function importCSV(f){
       }
       if(headers.includes('cylinder_id')){
         const res=parseMergeImport(matrix,false),prev=records;
-        records=res.records;
+        records=scopeImported(res.records);
         if(!saveStore()){records=prev;return}
         currentPage=1;if(dashboardHidden)setDashboardHidden(false);else render();
         return say(`Import complete: ${res.added} new assets added, ${res.skipped} duplicate(s) skipped.`);
@@ -2504,7 +2800,7 @@ window.addEventListener('keydown',e=>{
   }
 });
 window.addEventListener('storage',e=>{
-  if(e.key===STORE_KEY||e.key===DASHBOARD_HIDDEN_KEY){loadStore();render()}
+  if(e.key===DASHBOARD_HIDDEN_KEY||(currentUser&&e.key===cloudCacheKey(currentUser.uid))){loadStore();render()}
 });
 
 // Mobile menu drawer toggle
@@ -2549,8 +2845,486 @@ window.addEventListener('storage',e=>{
   else img.addEventListener('load',applyEmboss,{once:true});
 })();
 
-loadStore();
-render();
+/* ---------- Firebase Cloud Auth & Automatic Offline-First Sync ---------- */
+function clampStr(v,maxLen,fallback=''){
+  const s=String(v??fallback).trim();
+  return s.length>maxLen?s.slice(0,maxLen):s;
+}
+function canonicalEnum(value,allowed,fallback){
+  const match=allowed.find(a=>a.toLowerCase()===String(value||'').trim().toLowerCase());
+  return match||fallback;
+}
+function sanitizeHistoryEvent(ev){
+  const out={
+    event_type:clampStr(ev.event_type||'Movement',40),
+    timestamp:clampStr(ev.timestamp||new Date().toISOString(),64),
+    from_location:clampStr(ev.from_location||'',120),
+    to_location:clampStr(ev.to_location||'',120),
+    operational_status:clampStr(ev.operational_status||'Delivery',40),
+    content_status:clampStr(ev.content_status||'Unknown',40),
+    physical_condition:clampStr(ev.physical_condition||'Serviceable',40),
+    operator_initials:clampStr(ev.operator_initials||'',20)
+  };
+  if(ev.remaining_oxygen_volume_l!==undefined&&ev.remaining_oxygen_volume_l!=='')out.remaining_oxygen_volume_l=Number(ev.remaining_oxygen_volume_l);
+  if(ev.measured_pressure_kpa!==undefined&&ev.measured_pressure_kpa!=='')out.measured_pressure_kpa=Number(ev.measured_pressure_kpa);
+  if(ev.tracking_cycle_id)out.tracking_cycle_id=clampStr(ev.tracking_cycle_id,100);
+  if(ev.tracking_state)out.tracking_state=clampStr(ev.tracking_state,40);
+  if(ev.serial_number!==undefined)out.serial_number=clampStr(ev.serial_number,120);
+  if(ev.transaction_id)out.transaction_id=clampStr(ev.transaction_id,160);
+  if(ev.notes!==undefined)out.notes=clampStr(ev.notes,1000);
+  if(ev.department_ward!==undefined)out.department_ward=clampStr(ev.department_ward,120);
+  if(ev.service_point!==undefined)out.service_point=clampStr(ev.service_point,120);
+  if(ev.changes&&typeof ev.changes==='object'&&!Array.isArray(ev.changes)){
+    const cleanChanges={};
+    Object.entries(ev.changes).forEach(([k,diff])=>{
+      if(diff&&typeof diff==='object'){
+        cleanChanges[clampStr(k,80)]={
+          from:typeof diff.from==='number'?diff.from:clampStr(diff.from??'',200),
+          to:typeof diff.to==='number'?diff.to:clampStr(diff.to??'',200)
+        };
+      }
+    });
+    out.changes=cleanChanges;
+  }
+  return out;
+}
+function serializeCylinderForFirestore(record,hospitalId,hospitalName,uid,serverTs){
+  const history=(Array.isArray(record.movement_history)?record.movement_history:[]).slice(-500).map(sanitizeHistoryEvent);
+  return {
+    hospitalId:clampStr(hospitalId,128),
+    hospitalName:clampStr(hospitalName||record.facility,160,'Health Facility'),
+    cylinder_id:clampStr(record.cylinder_id,64,'CYL-001'),
+    barcode_qr:clampStr(record.barcode_qr,160,record.cylinder_id||'UNKNOWN'),
+    serial_number:clampStr(record.serial_number,120),
+    owner:clampStr(record.owner,120),
+    gas_type:clampStr(record.gas_type,120),
+    source:clampStr(record.source,120),
+    cylinder_size:clampStr(record.cylinder_size,64,'G'),
+    working_pressure:clampStr(record.working_pressure,40),
+    oxygen_volume_l:(record.oxygen_volume_l===''||record.oxygen_volume_l===undefined)?'':clampStr(record.oxygen_volume_l,20),
+    remaining_oxygen_volume_l:(record.remaining_oxygen_volume_l===''||record.remaining_oxygen_volume_l===undefined)?'':clampStr(record.remaining_oxygen_volume_l,20),
+    province:clampStr(record.province,80,'Unknown'),
+    district:clampStr(record.district,80,'Unknown'),
+    facility:clampStr(record.facility||hospitalName,160,'Health Facility'),
+    department_ward:clampStr(record.department_ward,120),
+    service_point:clampStr(record.service_point,120),
+    content_status:canonicalEnum(record.content_status,['Full','Partially Full','Empty','Unknown'],'Unknown'),
+    operational_status:canonicalEnum(record.operational_status,['Delivery','Issued','Returned','Quarantined'],'Delivery'),
+    physical_condition:canonicalEnum(record.physical_condition,['Serviceable','Test/Inspection Required','Damaged','Condemned'],'Serviceable'),
+    manufacture_date:clampStr(record.manufacture_date,40),
+    last_hydrostatic_test:clampStr(record.last_hydrostatic_test,40),
+    next_test_due:clampStr(record.next_test_due,40),
+    valve_type:clampStr(record.valve_type,80),
+    notes:clampStr(record.notes,1000),
+    operator_initials:clampStr(record.operator_initials,20),
+    date_scanned:clampStr(record.date_scanned,64),
+    last_updated:clampStr(record.last_updated,64),
+    movement_started_date:clampStr(record.movement_started_date,40),
+    movement_returned_date:clampStr(record.movement_returned_date,40),
+    movement_history:history,
+    createdByUid:uid,
+    updatedByUid:uid,
+    createdAt:serverTs,
+    updatedAt:serverTs
+  };
+}
+function canAccessApp(){
+  return authReady&&!!currentUser&&(isAdmin||Boolean(userProfile&&userProfile.active));
+}
+function readCachedAuthScope(){
+  try{
+    const parsed=JSON.parse(localStorage.getItem(AUTH_CACHE_KEY)||'null');
+    return parsed&&parsed.uid?parsed:null;
+  }catch{return null}
+}
+function writeCachedAuthScope(scope){
+  try{
+    if(!scope)localStorage.removeItem(AUTH_CACHE_KEY);
+    else localStorage.setItem(AUTH_CACHE_KEY,JSON.stringify(scope));
+  }catch{}
+}
+function renderAuthState(){
+  const allowed=canAccessApp();
+  $('authGateSection').style.display=allowed?'none':'block';
+  $('appLayout').style.display=allowed?'flex':'none';
+  $('topSearchWrap').style.display=allowed?'block':'none';
+  $('menuToggleBtn').style.display=allowed?'':'none';
+  $('topAccount').style.display=currentUser?'flex':'none';
+  if(currentUser){
+    $('topAccountLabel').textContent=isAdmin?('National Admin ('+(currentUser.email||'')+')'):userProfile?(userProfile.hospitalName+' ('+(currentUser.email||'')+')'):(currentUser.email||'');
+  }
+  if(allowed){
+    updateLegacyBanner();
+    return;
+  }
+  $('authLoadingBox').style.display=!authReady?'block':'none';
+  $('authSignInBox').style.display=(authReady&&!currentUser)?'block':'none';
+  $('authSuspendedBox').style.display=(authReady&&currentUser&&userProfile&&!userProfile.active)?'block':'none';
+  $('authRequestBox').style.display=(authReady&&currentUser&&!isAdmin&&(!userProfile))?'block':'none';
+
+  if($('authErrorBox')){
+    $('authErrorBox').textContent=authErrorMsg||'';
+    $('authErrorBox').style.display=authErrorMsg?'block':'none';
+  }
+  if(currentUser&&userProfile&&!userProfile.active){
+    $('suspendedMsg').textContent=`Your account (${currentUser.email||''}) is currently inactive for ${userProfile.hospitalName}. Contact the National Administrator to reactivate access.`;
+  }
+  if(currentUser&&!isAdmin&&!userProfile){
+    $('reqUserEmail').textContent='Signed in as '+(currentUser.email||'');
+    if(accessRequestDoc){
+      if(!$('reqFacility').value)$('reqFacility').value=accessRequestDoc.requestedFacility||'';
+      if(!$('reqProvince').value)$('reqProvince').value=accessRequestDoc.requestedProvince||'';
+      if(!$('reqDistrict').value)$('reqDistrict').value=accessRequestDoc.requestedDistrict||'';
+      if(!$('reqInitials').value)$('reqInitials').value=accessRequestDoc.operatorInitials||'';
+      $('reqPendingNotice').style.display=accessRequestDoc.status==='pending'?'block':'none';
+      if(accessRequestDoc.status==='rejected'){
+        $('reqRejectedNotice').textContent=accessRequestDoc.note||'Your previous access request was declined. Verify your hospital details and resubmit.';
+        $('reqRejectedNotice').style.display='block';
+      }else{
+        $('reqRejectedNotice').style.display='none';
+      }
+      $('reqSubmitBtn').textContent='Update Access Request';
+    }else{
+      $('reqPendingNotice').style.display='none';
+      $('reqRejectedNotice').style.display='none';
+      $('reqSubmitBtn').textContent='Request Hospital Access';
+    }
+  }
+}
+
+async function ensureHospitalDoc(hospitalId,name,province,district,uid){
+  if(!fbApi)return;
+  const ref=fbApi.doc(fbApi.db,'hospitals',hospitalId);
+  const snap=await fbApi.getDoc(ref);
+  if(!snap.exists()){
+    await fbApi.setDoc(ref,{
+      hospitalId:clampStr(hospitalId,128),
+      name:clampStr(name,160),
+      province:clampStr(province,80),
+      district:clampStr(district,80),
+      active:true,
+      createdBy:uid,
+      createdAt:fbApi.serverTimestamp(),
+      updatedAt:fbApi.serverTimestamp()
+    });
+  }
+}
+
+async function flushPendingSyncQueue(){
+  if(!fbApi||!canAccessApp()||!currentUser||flushingQueue||!navigator.onLine)return;
+  const queue=readPendingQueue(currentUser.uid);
+  const items=Object.entries(queue);
+  if(!items.length)return;
+  flushingQueue=true;
+  let uploaded=0;
+  try{
+    for(const [docId,item] of items){
+      if(!navigator.onLine)break;
+      const ref=fbApi.doc(fbApi.db,'cylinders',docId);
+      if(item.action==='delete'){
+        await fbApi.deleteDoc(ref);
+        delete queue[docId];
+        writePendingQueue(currentUser.uid,queue);
+        uploaded++;
+      }else if(item.action==='upsert'&&item.record){
+        const hId=isAdmin?(item.hospitalId||toHospitalId(item.record.facility||'National')):userProfile.hospitalId;
+        const hName=isAdmin?(item.hospitalName||item.record.facility||'National'):userProfile.hospitalName;
+        if(isAdmin){
+          await ensureHospitalDoc(hId,hName,item.record.province||'National Capital District',item.record.district||'Unknown',currentUser.uid);
+        }
+        const snap=await fbApi.getDoc(ref);
+        const payload=serializeCylinderForFirestore(item.record,hId,hName,currentUser.uid,fbApi.serverTimestamp());
+        if(snap.exists()){
+          delete payload.hospitalId;
+          delete payload.cylinder_id;
+          delete payload.createdByUid;
+          delete payload.createdAt;
+          await fbApi.updateDoc(ref,payload);
+        }else{
+          await fbApi.setDoc(ref,payload);
+        }
+        delete queue[docId];
+        writePendingQueue(currentUser.uid,queue);
+        uploaded++;
+      }
+    }
+    if(uploaded>0)say(`Synced ${uploaded} cylinder update${uploaded===1?'':'s'} online.`);
+  }catch(err){
+    console.error('Pending sync flush error:',err);
+  }finally{
+    flushingQueue=false;
+  }
+}
+
+async function refreshCloudIdentity(firebaseUser){
+  if(!firebaseUser){
+    currentUser=null;isAdmin=false;userProfile=null;accessRequestDoc=null;authReady=true;
+    if(cloudUnsub){cloudUnsub();cloudUnsub=null}
+    records=[];lastSyncedRecords=[];
+    renderAuthState();render();
+    return;
+  }
+  currentUser={uid:firebaseUser.uid,email:firebaseUser.email||'',displayName:firebaseUser.displayName||''};
+  authErrorMsg='';
+  const cached=readCachedAuthScope();
+  try{
+    const emailLower=(firebaseUser.email||'').trim().toLowerCase();
+    const isBootAdmin=emailLower===NATIONAL_ADMIN_EMAIL;
+    let isAdminDoc=false;
+    if(!isBootAdmin){
+      try{
+        const admSnap=await fbApi.getDoc(fbApi.doc(fbApi.db,'admins',firebaseUser.uid));
+        isAdminDoc=admSnap.exists();
+      }catch{isAdminDoc=false}
+    }
+    isAdmin=isBootAdmin||isAdminDoc;
+    const userSnap=await fbApi.getDoc(fbApi.doc(fbApi.db,'users',firebaseUser.uid));
+    if(userSnap.exists()){
+      userProfile=userSnap.data();
+    }else if(isAdmin&&firebaseUser.email){
+      const adminProf={
+        uid:firebaseUser.uid,email:firebaseUser.email,displayName:clampStr(firebaseUser.displayName||'National Administrator',120),
+        role:'national_admin',hospitalId:'ALL',hospitalName:'National Ministry of Health',
+        province:'National Capital District',district:'National',active:true,approvedBy:firebaseUser.uid,
+        createdAt:fbApi.serverTimestamp(),updatedAt:fbApi.serverTimestamp()
+      };
+      await fbApi.setDoc(fbApi.doc(fbApi.db,'users',firebaseUser.uid),adminProf);
+      userProfile={...adminProf};
+    }else{
+      userProfile=null;
+    }
+
+    if(!isAdmin&&(!userProfile||!userProfile.active)){
+      try{
+        const reqSnap=await fbApi.getDoc(fbApi.doc(fbApi.db,'access_requests',firebaseUser.uid));
+        accessRequestDoc=reqSnap.exists()?reqSnap.data():null;
+      }catch{accessRequestDoc=null}
+    }else{
+      accessRequestDoc=null;
+    }
+    writeCachedAuthScope({uid:firebaseUser.uid,email:firebaseUser.email,isAdmin,userProfile});
+  }catch(err){
+    if(cached&&cached.uid===firebaseUser.uid&&(cached.isAdmin||cached.userProfile)){
+      isAdmin=Boolean(cached.isAdmin);
+      userProfile=cached.userProfile||null;
+    }else{
+      authErrorMsg=(err&&err.message)?err.message:'Unable to verify hospital account.';
+    }
+  }finally{
+    authReady=true;
+    renderAuthState();
+    if(canAccessApp()){
+      loadStore();
+      render();
+      startCloudSubscription();
+      void flushPendingSyncQueue();
+    }
+  }
+}
+
+function startCloudSubscription(){
+  if(!fbApi||!canAccessApp()||!currentUser)return;
+  if(cloudUnsub){cloudUnsub();cloudUnsub=null}
+  const col=fbApi.collection(fbApi.db,'cylinders');
+  const q=isAdmin
+    ?fbApi.query(col,fbApi.orderBy('last_updated','desc'),fbApi.limit(500))
+    :fbApi.query(col,fbApi.where('hospitalId','==',userProfile.hospitalId),fbApi.limit(500));
+
+  cloudUnsub=fbApi.onSnapshot(q,snap=>{
+    const cloudList=snap.docs.map(d=>{
+      const data=d.data();
+      const normRec=normalizeLoadedRecord(data);
+      return {
+        ...normRec,
+        _docId:d.id,
+        _hospitalId:String(data.hospitalId||''),
+        _hospitalName:String(data.hospitalName||normRec.facility||'')
+      };
+    });
+    const merged=applyPendingQueueOverlay(cloudList);
+    records=merged;
+    lastSyncedRecords=JSON.parse(JSON.stringify(merged));
+    try{localStorage.setItem(cloudCacheKey(currentUser.uid),JSON.stringify(merged))}catch{}
+    render();
+  },err=>{
+    console.error('Firestore snapshot error:',err);
+  });
+}
+
+async function initFirebaseCloud(){
+  if(fbApi||fbInitializing)return fbApi;
+  fbInitializing=true;
+  try{
+    const [appMod,authMod,fsMod]=await Promise.all([
+      import('https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js'),
+      import('https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js'),
+      import('https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js')
+    ]);
+    const app=appMod.initializeApp(FIREBASE_CONFIG);
+    const db=fsMod.initializeFirestore(
+      app,
+      {localCache:fsMod.persistentLocalCache({tabManager:fsMod.persistentMultipleTabManager()})},
+      FIREBASE_CONFIG.firestoreDatabaseId
+    );
+    const auth=authMod.getAuth(app);
+    const googleProvider=new authMod.GoogleAuthProvider();
+    googleProvider.setCustomParameters({prompt:'select_account'});
+    fbApi={
+      app,db,auth,googleProvider,
+      signInWithPopup:authMod.signInWithPopup,
+      signOut:authMod.signOut,
+      collection:fsMod.collection,
+      doc:fsMod.doc,
+      getDoc:fsMod.getDoc,
+      getDocFromServer:fsMod.getDocFromServer,
+      setDoc:fsMod.setDoc,
+      updateDoc:fsMod.updateDoc,
+      deleteDoc:fsMod.deleteDoc,
+      query:fsMod.query,
+      where:fsMod.where,
+      orderBy:fsMod.orderBy,
+      limit:fsMod.limit,
+      onSnapshot:fsMod.onSnapshot,
+      serverTimestamp:fsMod.serverTimestamp
+    };
+    try{await fsMod.getDocFromServer(fsMod.doc(db,'test','connection'))}catch{}
+    authMod.onAuthStateChanged(auth,firebaseUser=>{
+      void refreshCloudIdentity(firebaseUser);
+    });
+    return fbApi;
+  }catch(err){
+    const cached=readCachedAuthScope();
+    if(cached&&(cached.isAdmin||(cached.userProfile&&cached.userProfile.active))){
+      currentUser={uid:cached.uid,email:cached.email||'',displayName:''};
+      isAdmin=Boolean(cached.isAdmin);
+      userProfile=cached.userProfile||null;
+      authReady=true;
+      loadStore();
+      renderAuthState();
+      render();
+    }else{
+      authReady=true;
+      authErrorMsg='Internet connection required to sign in for the first time.';
+      renderAuthState();
+    }
+    return null;
+  }finally{
+    fbInitializing=false;
+  }
+}
+
+$('googleSignInBtn').onclick=async()=>{
+  authErrorMsg='';
+  renderAuthState();
+  const api=await initFirebaseCloud();
+  if(!api){
+    authErrorMsg='Connect to the internet to complete Google Sign-In.';
+    return renderAuthState();
+  }
+  try{
+    await api.signInWithPopup(api.auth,api.googleProvider);
+  }catch(err){
+    authErrorMsg=(err&&err.message)?err.message:'Google Sign-In was canceled or blocked.';
+    renderAuthState();
+  }
+};
+
+async function performSignOut(){
+  if(cloudUnsub){cloudUnsub();cloudUnsub=null}
+  writeCachedAuthScope(null);
+  currentUser=null;isAdmin=false;userProfile=null;accessRequestDoc=null;records=[];lastSyncedRecords=[];
+  if(fbApi){try{await fbApi.signOut(fbApi.auth)}catch{}}
+  renderAuthState();
+  render();
+}
+$('topSignOutBtn').onclick=performSignOut;
+$('suspendedSignOutBtn').onclick=performSignOut;
+$('reqSignOutBtn').onclick=performSignOut;
+
+$('suspendedRefreshBtn').onclick=$('reqCheckApprovalBtn').onclick=async()=>{
+  const api=await initFirebaseCloud();
+  if(api&&api.auth.currentUser){
+    await refreshCloudIdentity(api.auth.currentUser);
+    if(canAccessApp())say('Hospital access approved!');
+    else say('Access status checked.');
+  }
+};
+
+$('reqSubmitBtn').onclick=async()=>{
+  const errEl=$('reqErrorBox'),okEl=$('reqSuccessBox');
+  errEl.style.display='none';okEl.style.display='none';
+  const fac=val('reqFacility'),prov=canonicalProvince(val('reqProvince')),dist=val('reqDistrict'),init=val('reqInitials').toUpperCase();
+  if(!fac||!prov||!dist||!init){errEl.textContent='Complete all hospital details and your operator initials.';errEl.style.display='block';return}
+  if(!getProvinceCode(prov)){errEl.textContent='Select or enter a recognised Papua New Guinea province.';errEl.style.display='block';return}
+  const api=await initFirebaseCloud();
+  if(!api||!currentUser){errEl.textContent='Internet connection required to submit request.';errEl.style.display='block';return}
+  try{
+    const ref=api.doc(api.db,'access_requests',currentUser.uid);
+    if(accessRequestDoc){
+      await api.updateDoc(ref,{
+        displayName:clampStr(currentUser.displayName||currentUser.email,120),
+        requestedFacility:clampStr(fac,160),requestedProvince:clampStr(prov,80),requestedDistrict:clampStr(dist,80),
+        operatorInitials:clampStr(init,16),status:'pending',updatedAt:api.serverTimestamp()
+      });
+    }else{
+      await api.setDoc(ref,{
+        uid:currentUser.uid,email:clampStr(currentUser.email,200),
+        displayName:clampStr(currentUser.displayName||currentUser.email,120),
+        requestedFacility:clampStr(fac,160),requestedProvince:clampStr(prov,80),requestedDistrict:clampStr(dist,80),
+        operatorInitials:clampStr(init,16),status:'pending',
+        createdAt:api.serverTimestamp(),updatedAt:api.serverTimestamp()
+      });
+    }
+    accessRequestDoc={uid:currentUser.uid,email:currentUser.email,displayName:currentUser.displayName||currentUser.email,requestedFacility:fac,requestedProvince:prov,requestedDistrict:dist,operatorInitials:init,status:'pending'};
+    renderAuthState();
+    okEl.textContent='Hospital access request submitted for National Administrator approval.';
+    okEl.style.display='block';
+  }catch(err){
+    errEl.textContent=(err&&err.message)?err.message:'Could not submit access request.';
+    errEl.style.display='block';
+  }
+};
+
+$('legacyDismissBtn').onclick=()=>{
+  try{localStorage.removeItem(STORE_KEY)}catch{}
+  legacyLocalRecords=[];
+  updateLegacyBanner();
+};
+$('legacyUploadBtn').onclick=()=>{
+  if(!legacyLocalRecords.length||!canAccessApp())return;
+  const existingIds=new Set(records.map(r=>norm(r.facility)+'|'+norm(r.cylinder_id)));
+  const existingBc=new Set(records.map(r=>norm(r.facility)+'|'+norm(r.barcode_qr)));
+  let added=0;
+  legacyLocalRecords.forEach(rec=>{
+    const fac=(!isAdmin&&userProfile)?userProfile.hospitalName:(rec.facility||'Health Facility');
+    if(existingIds.has(norm(fac)+'|'+norm(rec.cylinder_id))||existingBc.has(norm(fac)+'|'+norm(rec.barcode_qr)))return;
+    existingIds.add(norm(fac)+'|'+norm(rec.cylinder_id));
+    existingBc.add(norm(fac)+'|'+norm(rec.barcode_qr));
+    records.push(scopeRecordForCurrentUser(rec));
+    added++;
+  });
+  if(added>0&&saveStore()){
+    render();
+    say(`Uploaded ${added} offline local record(s) to cloud sync.`);
+  }else if(added===0){
+    say('All local records already exist in your cloud register.');
+  }
+  try{localStorage.removeItem(STORE_KEY)}catch{}
+  legacyLocalRecords=[];
+  updateLegacyBanner();
+};
+
+window.addEventListener('online',()=>{
+  if(!fbApi){
+    void initFirebaseCloud().then(()=>{void flushPendingSyncQueue()});
+  }else{
+    void flushPendingSyncQueue();
+  }
+});
+
+loadLegacyLocal();
+renderAuthState();
+void initFirebaseCloud();
 })();
 </script>
 </body>

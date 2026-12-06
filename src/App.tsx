@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { Menu } from 'lucide-react';
+import { AdminAccessModal } from './components/AdminAccessModal';
+import { AuthGate } from './components/AuthGate';
 import { ConfirmDialog, type ConfirmDialogState } from './components/ConfirmDialog';
-import { CylinderFormModal, type ModalMode } from './components/CylinderFormModal';
+import {
+  CylinderFormModal,
+  type HospitalScopeConfig,
+  type ModalMode,
+} from './components/CylinderFormModal';
 import { EmailCsvModal } from './components/EmailCsvModal';
 import { FilterPanel } from './components/FilterPanel';
 import { HistoryModal } from './components/HistoryModal';
@@ -31,16 +38,42 @@ import {
   loadRecordsFromStorage,
   movementDatesFromHistory,
   norm,
-  saveRecordsToStorage,
 } from './domain/cylinderLogic';
+import {
+  loadAuthIdentity,
+  subscribeCylinders,
+  syncCylinderDeltaToFirestore,
+  toCylinderDocId,
+  toHospitalId,
+  type AccessRequestDoc,
+  type CloudCylinderRecord,
+  type UserProfileDoc,
+} from './domain/firebaseSync';
 import type { CylinderRecord, FilterState } from './domain/types';
+import { auth, googleProvider } from './firebase';
 
 const PAGE_SIZE = 25;
 
 export default function App() {
-  const [records, setRecords] = useState<CylinderRecord[]>(() =>
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [profile, setProfile] = useState<UserProfileDoc | null>(null);
+  const [accessRequest, setAccessRequest] = useState<AccessRequestDoc | null>(null);
+  const [authError, setAuthError] = useState('');
+  const [fatalError, setFatalError] = useState<Error | null>(null);
+  const [adminModalOpen, setAdminModalOpen] = useState(false);
+
+  const [records, setRecords] = useState<CloudCylinderRecord[]>([]);
+  const recordsRef = useRef<CloudCylinderRecord[]>([]);
+  useEffect(() => {
+    recordsRef.current = records;
+  }, [records]);
+
+  const [legacyLocalRecords, setLegacyLocalRecords] = useState<CylinderRecord[]>(() =>
     loadRecordsFromStorage()
   );
+
   const [filters, setFilters] = useState<FilterState>(INITIAL_FILTERS);
   const [currentPage, setCurrentPage] = useState(1);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -59,6 +92,10 @@ export default function App() {
   const toastTimerRef = useRef<number | null>(null);
   const csvInputRef = useRef<HTMLInputElement | null>(null);
 
+  if (fatalError) {
+    throw fatalError;
+  }
+
   const notify = useCallback((message: string) => {
     setToastMessage(message);
     if (toastTimerRef.current !== null) {
@@ -69,28 +106,197 @@ export default function App() {
     }, 3800);
   }, []);
 
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === STORE_KEY) {
-        setRecords(loadRecordsFromStorage());
-      }
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+  const refreshIdentity = useCallback(async (firebaseUser: User | null) => {
+    if (!firebaseUser) {
+      setIsAdmin(false);
+      setProfile(null);
+      setAccessRequest(null);
+      setAuthReady(true);
+      return;
+    }
+    setAuthError('');
+    try {
+      const identity = await loadAuthIdentity(
+        firebaseUser.uid,
+        firebaseUser.email,
+        firebaseUser.displayName
+      );
+      setIsAdmin(identity.isAdmin);
+      setProfile(identity.profile);
+      setAccessRequest(identity.accessRequest);
+    } catch (err) {
+      setAuthError(
+        err instanceof Error ? err.message : 'Unable to verify hospital account.'
+      );
+    } finally {
+      setAuthReady(true);
+    }
   }, []);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (firebaseUser) => {
+      setUser(firebaseUser);
+      void refreshIdentity(firebaseUser);
+    });
+    return () => unsub();
+  }, [refreshIdentity]);
+
+  const canAccessApp =
+    authReady && Boolean(user) && (isAdmin || Boolean(profile?.active));
+
+  useEffect(() => {
+    if (!canAccessApp || !user) {
+      setRecords([]);
+      return;
+    }
+    const unsub = subscribeCylinders(
+      {
+        isAdmin,
+        hospitalId: profile?.hospitalId,
+      },
+      (cloudRecords) => {
+        setRecords(cloudRecords);
+      },
+      (err) => {
+        setFatalError(err);
+      }
+    );
+    return () => unsub();
+  }, [canAccessApp, user, isAdmin, profile?.hospitalId]);
+
+  const handleSignIn = useCallback(async () => {
+    setAuthError('');
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      setAuthError(
+        err instanceof Error ? err.message : 'Google Sign-In was canceled or blocked.'
+      );
+    }
+  }, []);
+
+  const handleSignOut = useCallback(async () => {
+    await signOut(auth);
+    setAdminModalOpen(false);
+    setFormModal({ open: false, mode: 'register', cylinderId: null });
+    setHistoryCylinderId(null);
+    setRecords([]);
+  }, []);
+
+  const hospitalScope = useMemo<HospitalScopeConfig | undefined>(() => {
+    if (isAdmin || !profile) return undefined;
+    return {
+      hospitalId: profile.hospitalId,
+      hospitalName: profile.hospitalName,
+      province: profile.province,
+      district: profile.district,
+      locked: true,
+    };
+  }, [isAdmin, profile]);
 
   const persistRecords = useCallback(
     (nextRecords: CylinderRecord[], successMessage?: string): boolean => {
-      if (!saveRecordsToStorage(nextRecords)) {
-        notify('Warning: browser storage is full or unavailable. Changes were not saved.');
-        return false;
-      }
-      setRecords(nextRecords);
+      if (!user) return false;
+      const prevSnapshot = recordsRef.current;
+
+      const scopedNext: CloudCylinderRecord[] = nextRecords.map((r) => {
+        const cloud = r as CloudCylinderRecord;
+        if (!isAdmin && profile) {
+          const hId = profile.hospitalId;
+          const hName = profile.hospitalName;
+          return {
+            ...cloud,
+            province: profile.province,
+            district: profile.district,
+            facility: hName,
+            _hospitalId: hId,
+            _hospitalName: hName,
+            _docId: cloud._docId || toCylinderDocId(hId, cloud.cylinder_id),
+          };
+        }
+        const hId = cloud._hospitalId || toHospitalId(cloud.facility || 'National');
+        const hName = cloud._hospitalName || cloud.facility || 'National';
+        return {
+          ...cloud,
+          _hospitalId: hId,
+          _hospitalName: hName,
+          _docId: cloud._docId || toCylinderDocId(hId, cloud.cylinder_id),
+        };
+      });
+
+      setRecords(scopedNext);
+      recordsRef.current = scopedNext;
+
+      void syncCylinderDeltaToFirestore(prevSnapshot, scopedNext, {
+        uid: user.uid,
+        isAdmin,
+        hospitalId: profile?.hospitalId || 'ALL',
+        hospitalName: profile?.hospitalName || 'National Ministry of Health',
+      }).catch((err) => {
+        setFatalError(err instanceof Error ? err : new Error(String(err)));
+      });
+
       if (successMessage) notify(successMessage);
       return true;
     },
-    [notify]
+    [user, isAdmin, profile, notify]
   );
+
+  const handleUploadLegacyLocalRecords = useCallback(() => {
+    if (!legacyLocalRecords.length) return;
+    const existingIds = new Set(
+      records.map((r) => `${norm(r.facility)}|${norm(r.cylinder_id)}`)
+    );
+    const existingBarcodes = new Set(
+      records.map((r) => `${norm(r.facility)}|${norm(r.barcode_qr)}`)
+    );
+
+    const toMerge: CloudCylinderRecord[] = [];
+    for (const rec of legacyLocalRecords) {
+      const targetFacility =
+        !isAdmin && profile ? profile.hospitalName : rec.facility || 'Health Facility';
+      const idKey = `${norm(targetFacility)}|${norm(rec.cylinder_id)}`;
+      const bcKey = `${norm(targetFacility)}|${norm(rec.barcode_qr)}`;
+      if (existingIds.has(idKey) || existingBarcodes.has(bcKey)) continue;
+      existingIds.add(idKey);
+      existingBarcodes.add(bcKey);
+      if (!isAdmin && profile) {
+        toMerge.push({
+          ...rec,
+          province: profile.province,
+          district: profile.district,
+          facility: profile.hospitalName,
+        });
+      } else {
+        toMerge.push({ ...rec });
+      }
+    }
+
+    if (toMerge.length > 0) {
+      persistRecords(
+        [...records, ...toMerge],
+        `Uploaded ${toMerge.length} local browser record(s) to the cloud register.`
+      );
+    } else {
+      notify('All local browser records already exist in the cloud register.');
+    }
+
+    try {
+      localStorage.removeItem(STORE_KEY);
+    } catch {
+      // ignore storage failure
+    }
+    setLegacyLocalRecords([]);
+  }, [legacyLocalRecords, records, isAdmin, profile, persistRecords, notify]);
+
+  const handleDismissLegacyLocal = useCallback(() => {
+    try {
+      localStorage.removeItem(STORE_KEY);
+    } catch {
+      // ignore storage failure
+    }
+    setLegacyLocalRecords([]);
+  }, []);
 
   const filteredInventory = useMemo(
     () => getFilteredInventoryRecords(records, filters),
@@ -146,12 +352,15 @@ export default function App() {
       setConfirmState({
         open: true,
         title: `Delete ${record.cylinder_id}?`,
-        message: `This will permanently delete cylinder ${record.cylinder_id} (${record.barcode_qr}) and all of its movement history from local storage.`,
+        message: `This will permanently delete cylinder ${record.cylinder_id} (${record.barcode_qr}) and all of its movement history from the cloud register.`,
         confirmLabel: 'Delete Cylinder',
         danger: true,
         onConfirm: () => {
           const next = records.filter((r) => r.cylinder_id !== record.cylinder_id);
-          persistRecords(next, `Cylinder ${record.cylinder_id} and its movement history deleted.`);
+          persistRecords(
+            next,
+            `Cylinder ${record.cylinder_id} and its movement history deleted.`
+          );
         },
       });
     },
@@ -358,7 +567,9 @@ export default function App() {
       false
     );
     setEmailModalOpen(false);
-    notify('Pre-attached .eml email draft downloaded. Open it to launch your email app with the CSV attached.');
+    notify(
+      'Pre-attached .eml email draft downloaded. Open it to launch your email app with the CSV attached.'
+    );
   }, [records, notify]);
 
   const handleDownloadCsvAndMailto = useCallback(() => {
@@ -393,10 +604,20 @@ export default function App() {
             records
           );
 
+          const scopeImported = (list: CylinderRecord[]) =>
+            !isAdmin && profile
+              ? list.map((r) => ({
+                  ...r,
+                  province: profile.province,
+                  district: profile.district,
+                  facility: profile.hospitalName,
+                }))
+              : list;
+
           if (result.mode === 'merge') {
             if (
               persistRecords(
-                result.records,
+                scopeImported(result.records),
                 `Import complete: ${result.added} new ${result.kind} added, ${result.skipped} duplicate(s) skipped.`
               )
             ) {
@@ -409,13 +630,13 @@ export default function App() {
             setConfirmState({
               open: true,
               title: 'Replace saved cylinder register?',
-              message: `Replace all ${records.length} currently saved cylinder records and histories with ${result.records.length} record(s) from this CSV? Export a backup first if needed.`,
+              message: `Replace all ${records.length} currently synced cylinder records and histories with ${result.records.length} record(s) from this CSV? Export a backup first if needed.`,
               confirmLabel: 'Replace Register',
               danger: true,
               onConfirm: () => {
                 if (
                   persistRecords(
-                    result.records,
+                    scopeImported(result.records),
                     `Import complete: ${result.records.length} record(s) loaded.`
                   )
                 ) {
@@ -427,7 +648,7 @@ export default function App() {
           } else {
             if (
               persistRecords(
-                result.records,
+                scopeImported(result.records),
                 `Import complete: ${result.records.length} record(s) loaded.`
               )
             ) {
@@ -444,7 +665,7 @@ export default function App() {
       };
       reader.readAsText(file);
     },
-    [records, persistRecords, notify]
+    [records, isAdmin, profile, persistRecords, notify]
   );
 
   const handlePrintReport = useCallback(() => {
@@ -465,149 +686,217 @@ export default function App() {
     const count = records.length;
     setConfirmState({
       open: true,
-      title: 'Clear all saved cylinder records?',
-      message: `This will permanently remove all ${count} cylinder records and movement histories from local storage. Export a CSV backup first if needed.`,
+      title: 'Clear all synced cylinder records?',
+      message: `This will permanently remove all ${count} cylinder records and movement histories in your ${
+        isAdmin ? 'national' : 'hospital'
+      } cloud register. Export a CSV backup first if needed.`,
       confirmLabel: 'Clear Register',
       danger: true,
       onConfirm: () => {
-        try {
-          localStorage.removeItem(STORE_KEY);
-          setRecords([]);
+        if (persistRecords([], `Cleared ${count} cylinder records.`)) {
           setFilters(INITIAL_FILTERS);
           setCurrentPage(1);
-          notify(`Cleared ${count} cylinder records from local storage.`);
-        } catch (err) {
-          notify(
-            'Could not clear saved data: ' +
-              (err instanceof Error ? err.message : 'Storage error')
-          );
         }
       },
     });
-  }, [records.length, notify]);
+  }, [records.length, isAdmin, persistRecords, notify]);
+
+  const accountLabel = user
+    ? isAdmin
+      ? `National Admin (${user.email})`
+      : profile
+        ? `${profile.hospitalName} (${user.email})`
+        : user.email || ''
+    : '';
 
   return (
     <div id="top" className="min-h-screen bg-[#f4f7f9] text-slate-900">
       <PartnerHeader />
-      <TopBar />
-
-      <input
-        ref={csvInputRef}
-        type="file"
-        accept=".csv,text/csv"
-        onChange={handleCsvSelected}
-        hidden
+      <TopBar
+        showNav={canAccessApp}
+        accountLabel={accountLabel}
+        isAdmin={isAdmin}
+        onOpenAdminAccess={() => setAdminModalOpen(true)}
+        onSignOut={user ? () => void handleSignOut() : undefined}
       />
 
-      <div className="mx-auto flex max-w-[1680px]">
-        <SidebarNav
-          recordCount={records.length}
-          mobileOpen={mobileMenuOpen}
-          onCloseMobile={() => setMobileMenuOpen(false)}
-          onOpenRegister={handleOpenRegister}
-          onDownloadTemplate={handleDownloadTemplate}
-          onTriggerImportCsv={() => csvInputRef.current?.click()}
-          onExportCsv={handleExportCsv}
-          onExportHistoryCsv={handleExportHistoryCsv}
-          onEmailCsv={handleEmailCsv}
-          onPrintReport={handlePrintReport}
-          onRequestClearRegister={handleRequestClearRegister}
+      {!canAccessApp ? (
+        <AuthGate
+          authReady={authReady}
+          user={user}
+          profile={profile}
+          accessRequest={accessRequest}
+          authError={authError}
+          onSignIn={handleSignIn}
+          onSignOut={handleSignOut}
+          onRefreshStatus={() => refreshIdentity(user)}
+          onRequestSubmitted={(nextReq) => setAccessRequest(nextReq)}
         />
+      ) : (
+        <>
+          <input
+            ref={csvInputRef}
+            type="file"
+            accept=".csv,text/csv"
+            onChange={handleCsvSelected}
+            hidden
+          />
 
-        <main className="min-w-0 flex-1 space-y-4 p-4 sm:p-5">
-          <div className="no-print flex items-start justify-between gap-4">
-            <div>
-              <h1 className="font-display text-2xl font-bold tracking-tight text-[#0b3046]">
-                Home Dashboard
-              </h1>
-              <p className="mt-1 text-sm text-slate-600">
-                Scan, register, and monitor medical oxygen cylinders across facilities and internal service points.
-              </p>
-            </div>
+          <div className="mx-auto flex max-w-[1680px]">
+            <SidebarNav
+              recordCount={records.length}
+              mobileOpen={mobileMenuOpen}
+              onCloseMobile={() => setMobileMenuOpen(false)}
+              onOpenRegister={handleOpenRegister}
+              onDownloadTemplate={handleDownloadTemplate}
+              onTriggerImportCsv={() => csvInputRef.current?.click()}
+              onExportCsv={handleExportCsv}
+              onExportHistoryCsv={handleExportHistoryCsv}
+              onEmailCsv={handleEmailCsv}
+              onPrintReport={handlePrintReport}
+              onRequestClearRegister={handleRequestClearRegister}
+            />
 
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 lg:hidden"
-            >
-              <Menu className="h-4 w-4" aria-hidden="true" />
-              <span>Operations</span>
-            </button>
+            <main className="min-w-0 flex-1 space-y-4 p-4 sm:p-5">
+              <div className="no-print flex items-start justify-between gap-4">
+                <div>
+                  <h1 className="font-display text-2xl font-bold tracking-tight text-[#0b3046]">
+                    {isAdmin
+                      ? 'National Home Dashboard'
+                      : `${profile?.hospitalName || 'Hospital'} Dashboard`}
+                  </h1>
+                  <p className="mt-1 text-sm text-slate-600">
+                    {isAdmin
+                      ? 'Viewing synced medical oxygen cylinder data across all registered hospitals.'
+                      : `Viewing and syncing medical oxygen cylinders assigned to ${
+                          profile?.hospitalName || 'your hospital'
+                        }.`}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 lg:hidden"
+                >
+                  <Menu className="h-4 w-4" aria-hidden="true" />
+                  <span>Operations</span>
+                </button>
+              </div>
+
+              {legacyLocalRecords.length > 0 && (
+                <div className="no-print flex flex-col gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-950 sm:flex-row sm:items-center sm:justify-between">
+                  <p>
+                    Found{' '}
+                    <span className="font-bold">{legacyLocalRecords.length}</span>{' '}
+                    cylinder record(s) saved locally in this browser before online sync
+                    was enabled. Upload them to your{' '}
+                    {isAdmin ? 'national' : 'hospital'} register or dismiss.
+                  </p>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleDismissLegacyLocal}
+                      className="cursor-pointer rounded-lg border border-sky-300 bg-white px-3 py-1.5 font-semibold text-sky-900 hover:bg-sky-100"
+                    >
+                      Dismiss
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleUploadLegacyLocalRecords}
+                      className="cursor-pointer rounded-lg bg-[#087fae] px-3 py-1.5 font-semibold text-white hover:bg-[#066990]"
+                    >
+                      Upload Local Records
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <PrintSummaryHeader
+                filters={filters}
+                totalRecordCount={records.length}
+              />
+
+              <FilterPanel
+                records={records}
+                filters={filters}
+                onChange={handleFilterChange}
+                onReset={handleResetFilters}
+              />
+
+              <InventorySection
+                filteredRecords={filteredInventory}
+                filters={filters}
+                totalRecordCount={records.length}
+                onOpenRegister={handleOpenRegister}
+              />
+
+              <UtilisationSection records={records} filters={filters} />
+
+              <RegisterTable
+                entries={filteredEntries}
+                totalRecords={records.length}
+                filters={filters}
+                currentPage={currentPage}
+                pageSize={PAGE_SIZE}
+                onPageChange={setCurrentPage}
+                onMove={handleOpenMove}
+                onEdit={handleOpenEdit}
+                onHistory={(id) => setHistoryCylinderId(id)}
+                onDelete={handleDeleteCylinder}
+              />
+            </main>
           </div>
 
-          <PrintSummaryHeader
-            filters={filters}
-            totalRecordCount={records.length}
-          />
-
-          <FilterPanel
+          <CylinderFormModal
+            open={formModal.open}
+            mode={formModal.mode}
+            targetRecord={activeModalRecord}
             records={records}
-            filters={filters}
-            onChange={handleFilterChange}
-            onReset={handleResetFilters}
+            hospitalScope={hospitalScope}
+            onClose={() =>
+              setFormModal({ open: false, mode: 'register', cylinderId: null })
+            }
+            onSwitchToMove={(record) =>
+              setFormModal({
+                open: true,
+                mode: 'move',
+                cylinderId: record.cylinder_id,
+              })
+            }
+            onSaveRecords={persistRecords}
+            onNotify={notify}
           />
 
-          <InventorySection
-            filteredRecords={filteredInventory}
-            filters={filters}
-            totalRecordCount={records.length}
-            onOpenRegister={handleOpenRegister}
+          <HistoryModal
+            record={activeHistoryRecord}
+            onClose={() => setHistoryCylinderId(null)}
+            onDeleteLatestEvent={handleDeleteLatestHistoryEvent}
           />
 
-          <UtilisationSection records={records} filters={filters} />
+          {isAdmin && user && (
+            <AdminAccessModal
+              open={adminModalOpen}
+              adminUid={user.uid}
+              onClose={() => setAdminModalOpen(false)}
+              onNotify={notify}
+            />
+          )}
 
-          <RegisterTable
-            entries={filteredEntries}
-            totalRecords={records.length}
-            filters={filters}
-            currentPage={currentPage}
-            pageSize={PAGE_SIZE}
-            onPageChange={setCurrentPage}
-            onMove={handleOpenMove}
-            onEdit={handleOpenEdit}
-            onHistory={(id) => setHistoryCylinderId(id)}
-            onDelete={handleDeleteCylinder}
+          <ConfirmDialog
+            state={confirmState}
+            onClose={() => setConfirmState(null)}
           />
-        </main>
-      </div>
 
-      <CylinderFormModal
-        open={formModal.open}
-        mode={formModal.mode}
-        targetRecord={activeModalRecord}
-        records={records}
-        onClose={() =>
-          setFormModal({ open: false, mode: 'register', cylinderId: null })
-        }
-        onSwitchToMove={(record) =>
-          setFormModal({
-            open: true,
-            mode: 'move',
-            cylinderId: record.cylinder_id,
-          })
-        }
-        onSaveRecords={persistRecords}
-        onNotify={notify}
-      />
-
-      <HistoryModal
-        record={activeHistoryRecord}
-        onClose={() => setHistoryCylinderId(null)}
-        onDeleteLatestEvent={handleDeleteLatestHistoryEvent}
-      />
-
-      <ConfirmDialog
-        state={confirmState}
-        onClose={() => setConfirmState(null)}
-      />
-
-      <EmailCsvModal
-        open={emailModalOpen}
-        recordCount={records.length}
-        onClose={() => setEmailModalOpen(false)}
-        onDownloadEmlDraft={handleDownloadEmlDraft}
-        onDownloadCsvAndMailto={handleDownloadCsvAndMailto}
-      />
+          <EmailCsvModal
+            open={emailModalOpen}
+            recordCount={records.length}
+            onClose={() => setEmailModalOpen(false)}
+            onDownloadEmlDraft={handleDownloadEmlDraft}
+            onDownloadCsvAndMailto={handleDownloadCsvAndMailto}
+          />
+        </>
+      )}
 
       {toastMessage && (
         <div

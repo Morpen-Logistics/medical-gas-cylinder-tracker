@@ -116,7 +116,7 @@ function SidebarContent({
           <span>Clear Register</span>
         </button>
         <p className="mt-2 px-3 text-xs text-slate-500 tabular-nums">
-          {recordCount} {recordCount === 1 ? 'cylinder' : 'cylinders'} saved locally
+          {recordCount} {recordCount === 1 ? 'cylinder' : 'cylinders'} in register
         </p>
       </div>
     </div>

@@ -58,11 +58,20 @@ declare global {
   }
 }
 
+export interface HospitalScopeConfig {
+  hospitalId: string;
+  hospitalName: string;
+  province: string;
+  district: string;
+  locked: boolean;
+}
+
 interface CylinderFormModalProps {
   open: boolean;
   mode: ModalMode;
   targetRecord: CylinderRecord | null;
   records: CylinderRecord[];
+  hospitalScope?: HospitalScopeConfig;
   onClose: () => void;
   onSwitchToMove: (record: CylinderRecord) => void;
   onSaveRecords: (nextRecords: CylinderRecord[], toastMessage: string) => boolean;
@@ -113,7 +122,8 @@ function splitOtherField(
 
 function buildInitialState(
   mode: ModalMode,
-  record: CylinderRecord | null
+  record: CylinderRecord | null,
+  hospitalScope?: HospitalScopeConfig
 ): FormState {
   if (!record || mode === 'register') {
     return {
@@ -130,9 +140,9 @@ function buildInitialState(
       oxygenVolume: '',
       movementPressure: '',
       remainingVolume: '',
-      province: '',
-      district: '',
-      facility: '',
+      province: hospitalScope?.province || '',
+      district: hospitalScope?.district || '',
+      facility: hospitalScope?.hospitalName || '',
       department: 'Central Cylinder Store',
       departmentOther: '',
       servicePoint: '',
@@ -209,13 +219,14 @@ export function CylinderFormModal({
   mode,
   targetRecord,
   records,
+  hospitalScope,
   onClose,
   onSwitchToMove,
   onSaveRecords,
   onNotify,
 }: CylinderFormModalProps) {
   const [form, setForm] = useState<FormState>(() =>
-    buildInitialState(mode, targetRecord)
+    buildInitialState(mode, targetRecord, hospitalScope)
   );
   const [errorMsg, setErrorMsg] = useState('');
   const [cameraActive, setCameraActive] = useState(false);
@@ -259,9 +270,9 @@ export function CylinderFormModal({
       setErrorMsg('');
       return;
     }
-    setForm(buildInitialState(mode, targetRecord));
+    setForm(buildInitialState(mode, targetRecord, hospitalScope));
     setErrorMsg('');
-  }, [open, mode, targetRecord, stopCamera, revokePreview]);
+  }, [open, mode, targetRecord, hospitalScope, stopCamera, revokePreview]);
 
   useEffect(() => {
     if (!open) return;
@@ -1507,7 +1518,7 @@ export function CylinderFormModal({
               <input
                 id="mProvince"
                 list="modalProvinceOptions"
-                disabled={isMove}
+                disabled={isMove || Boolean(hospitalScope?.locked)}
                 value={form.province}
                 onChange={(e) =>
                   setForm((p) => ({ ...p, province: e.target.value }))
@@ -1528,7 +1539,7 @@ export function CylinderFormModal({
               </label>
               <input
                 id="mDistrict"
-                disabled={isMove}
+                disabled={isMove || Boolean(hospitalScope?.locked)}
                 value={form.district}
                 onChange={(e) =>
                   setForm((p) => ({ ...p, district: e.target.value }))
@@ -1544,7 +1555,7 @@ export function CylinderFormModal({
               </label>
               <input
                 id="mFacility"
-                disabled={isMove}
+                disabled={isMove || Boolean(hospitalScope?.locked)}
                 value={form.facility}
                 onChange={(e) =>
                   setForm((p) => ({ ...p, facility: e.target.value }))

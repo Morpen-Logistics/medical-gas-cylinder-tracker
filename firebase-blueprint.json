@@ -1,0 +1,428 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "National Administrator directory record granting cross-hospital oversight.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "createdBy"]
+    },
+    "Hospital": {
+      "title": "Hospital",
+      "description": "Authorized Papua New Guinea health facility registered in the national tracker.",
+      "type": "object",
+      "properties": {
+        "hospitalId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "province": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "district": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": ["hospitalId", "name", "province", "district", "active", "createdAt", "updatedAt", "createdBy"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Approved client profile assigning a verified Google user to a specific hospital or national admin role.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["hospital_user", "national_admin"]
+        },
+        "hospitalId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hospitalName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "province": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "district": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "approvedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "hospitalId", "hospitalName", "province", "district", "active", "createdAt", "updatedAt", "approvedBy"]
+    },
+    "AccessRequest": {
+      "title": "AccessRequest",
+      "description": "Self-submitted hospital access request awaiting National Administrator approval.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "requestedFacility": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "requestedProvince": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "requestedDistrict": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "operatorInitials": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "requestedFacility", "requestedProvince", "requestedDistrict", "operatorInitials", "status", "createdAt", "updatedAt"]
+    },
+    "Cylinder": {
+      "title": "Cylinder",
+      "description": "Hospital-scoped medical oxygen cylinder asset and movement history record synced between Android and PC.",
+      "type": "object",
+      "properties": {
+        "hospitalId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hospitalName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "cylinder_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "barcode_qr": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "serial_number": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "owner": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "gas_type": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "cylinder_size": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "working_pressure": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "oxygen_volume_l": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "remaining_oxygen_volume_l": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "province": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "district": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "facility": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "department_ward": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "service_point": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "content_status": {
+          "type": "string",
+          "enum": ["Full", "Partially Full", "Empty", "Unknown"]
+        },
+        "operational_status": {
+          "type": "string",
+          "enum": ["Delivery", "Issued", "Returned", "Quarantined"]
+        },
+        "physical_condition": {
+          "type": "string",
+          "enum": ["Serviceable", "Test/Inspection Required", "Damaged", "Condemned"]
+        },
+        "manufacture_date": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "last_hydrostatic_test": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "next_test_due": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "valve_type": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "operator_initials": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "date_scanned": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "last_updated": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "movement_started_date": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "movement_returned_date": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "movement_history": {
+          "type": "array"
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "hospitalId",
+        "hospitalName",
+        "cylinder_id",
+        "barcode_qr",
+        "serial_number",
+        "owner",
+        "gas_type",
+        "source",
+        "cylinder_size",
+        "working_pressure",
+        "oxygen_volume_l",
+        "remaining_oxygen_volume_l",
+        "province",
+        "district",
+        "facility",
+        "department_ward",
+        "service_point",
+        "content_status",
+        "operational_status",
+        "physical_condition",
+        "manufacture_date",
+        "last_hydrostatic_test",
+        "next_test_due",
+        "valve_type",
+        "notes",
+        "operator_initials",
+        "date_scanned",
+        "last_updated",
+        "movement_started_date",
+        "movement_returned_date",
+        "movement_history",
+        "createdByUid",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Additional National Administrator accounts managed by the primary National Admin."
+    },
+    "/hospitals/{hospitalId}": {
+      "schema": { "$ref": "#/entities/Hospital" },
+      "description": "Authorized health facilities registered by the National Administrator."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Approved user-to-hospital bindings and roles (PII restricted to owner and National Admin)."
+    },
+    "/access_requests/{userId}": {
+      "schema": { "$ref": "#/entities/AccessRequest" },
+      "description": "Pending or processed facility access requests submitted by authenticated users."
+    },
+    "/cylinders/{cylinderDocId}": {
+      "schema": { "$ref": "#/entities/Cylinder" },
+      "description": "Medical oxygen cylinder records scoped by hospitalId for hospital access and national aggregation."
+    }
+  }
+}

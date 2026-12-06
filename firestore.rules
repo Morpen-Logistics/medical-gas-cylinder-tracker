@@ -1,0 +1,340 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Security Primitives ----------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email is string && request.auth.token.email.lower() == 'themorpen@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function hasUserProfile() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isApprovedHospitalUser() {
+      return hasUserProfile() &&
+        userProfile().active == true &&
+        userProfile().role == 'hospital_user' &&
+        isValidId(userProfile().hospitalId);
+    }
+
+    function userHospitalId() {
+      return userProfile().hospitalId;
+    }
+
+    function hospitalIsActive(hid) {
+      return exists(/databases/$(database)/documents/hospitals/$(hid)) &&
+        get(/databases/$(database)/documents/hospitals/$(hid)).data.active == true;
+    }
+
+    // ---------- Entity Validation Blueprints ----------
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'createdBy']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'createdBy']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.createdAt is timestamp &&
+        isValidId(data.createdBy);
+    }
+
+    function isValidHospital(data) {
+      return data.keys().hasAll(['hospitalId', 'name', 'province', 'district', 'active', 'createdAt', 'updatedAt', 'createdBy']) &&
+        data.keys().hasOnly(['hospitalId', 'name', 'province', 'district', 'active', 'createdAt', 'updatedAt', 'createdBy']) &&
+        isValidId(data.hospitalId) && data.hospitalId.size() >= 2 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 160 &&
+        data.province is string && data.province.size() >= 2 && data.province.size() <= 80 &&
+        data.district is string && data.district.size() >= 1 && data.district.size() <= 80 &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        isValidId(data.createdBy);
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'hospitalId', 'hospitalName', 'province', 'district', 'active', 'createdAt', 'updatedAt', 'approvedBy']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'hospitalId', 'hospitalName', 'province', 'district', 'active', 'createdAt', 'updatedAt', 'approvedBy']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role in ['hospital_user', 'national_admin'] &&
+        isValidId(data.hospitalId) &&
+        data.hospitalName is string && data.hospitalName.size() >= 1 && data.hospitalName.size() <= 160 &&
+        data.province is string && data.province.size() >= 1 && data.province.size() <= 80 &&
+        data.district is string && data.district.size() >= 1 && data.district.size() <= 80 &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        isValidId(data.approvedBy);
+    }
+
+    function isValidAccessRequest(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'requestedFacility', 'requestedProvince', 'requestedDistrict', 'operatorInitials', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'requestedFacility', 'requestedProvince', 'requestedDistrict', 'operatorInitials', 'status', 'note', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.requestedFacility is string && data.requestedFacility.size() >= 2 && data.requestedFacility.size() <= 160 &&
+        data.requestedProvince is string && data.requestedProvince.size() >= 2 && data.requestedProvince.size() <= 80 &&
+        data.requestedDistrict is string && data.requestedDistrict.size() >= 1 && data.requestedDistrict.size() <= 80 &&
+        data.operatorInitials is string && data.operatorInitials.size() >= 1 && data.operatorInitials.size() <= 16 &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 300)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCylinder(data) {
+      return data.keys().hasAll([
+          'hospitalId', 'hospitalName', 'cylinder_id', 'barcode_qr', 'serial_number',
+          'owner', 'gas_type', 'source', 'cylinder_size', 'working_pressure',
+          'oxygen_volume_l', 'remaining_oxygen_volume_l', 'province', 'district', 'facility',
+          'department_ward', 'service_point', 'content_status', 'operational_status',
+          'physical_condition', 'manufacture_date', 'last_hydrostatic_test', 'next_test_due',
+          'valve_type', 'notes', 'operator_initials', 'date_scanned', 'last_updated',
+          'movement_started_date', 'movement_returned_date', 'movement_history',
+          'createdByUid', 'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'hospitalId', 'hospitalName', 'cylinder_id', 'barcode_qr', 'serial_number',
+          'owner', 'gas_type', 'source', 'cylinder_size', 'working_pressure',
+          'oxygen_volume_l', 'remaining_oxygen_volume_l', 'province', 'district', 'facility',
+          'department_ward', 'service_point', 'content_status', 'operational_status',
+          'physical_condition', 'manufacture_date', 'last_hydrostatic_test', 'next_test_due',
+          'valve_type', 'notes', 'operator_initials', 'date_scanned', 'last_updated',
+          'movement_started_date', 'movement_returned_date', 'movement_history',
+          'createdByUid', 'updatedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.hospitalId) && data.hospitalId.size() >= 2 &&
+        data.hospitalName is string && data.hospitalName.size() >= 2 && data.hospitalName.size() <= 160 &&
+        data.cylinder_id is string && data.cylinder_id.size() >= 1 && data.cylinder_id.size() <= 64 &&
+        data.barcode_qr is string && data.barcode_qr.size() >= 1 && data.barcode_qr.size() <= 160 &&
+        data.serial_number is string && data.serial_number.size() <= 120 &&
+        data.owner is string && data.owner.size() <= 120 &&
+        data.gas_type is string && data.gas_type.size() <= 120 &&
+        data.source is string && data.source.size() <= 120 &&
+        data.cylinder_size is string && data.cylinder_size.size() >= 1 && data.cylinder_size.size() <= 64 &&
+        data.working_pressure is string && data.working_pressure.size() <= 40 &&
+        data.oxygen_volume_l is string && data.oxygen_volume_l.size() <= 20 &&
+        data.remaining_oxygen_volume_l is string && data.remaining_oxygen_volume_l.size() <= 20 &&
+        data.province is string && data.province.size() >= 1 && data.province.size() <= 80 &&
+        data.district is string && data.district.size() >= 1 && data.district.size() <= 80 &&
+        data.facility is string && data.facility.size() >= 1 && data.facility.size() <= 160 &&
+        data.department_ward is string && data.department_ward.size() <= 120 &&
+        data.service_point is string && data.service_point.size() <= 120 &&
+        data.content_status in ['Full', 'Partially Full', 'Empty', 'Unknown'] &&
+        data.operational_status in ['Delivery', 'Issued', 'Returned', 'Quarantined'] &&
+        data.physical_condition in ['Serviceable', 'Test/Inspection Required', 'Damaged', 'Condemned'] &&
+        data.manufacture_date is string && data.manufacture_date.size() <= 40 &&
+        data.last_hydrostatic_test is string && data.last_hydrostatic_test.size() <= 40 &&
+        data.next_test_due is string && data.next_test_due.size() <= 40 &&
+        data.valve_type is string && data.valve_type.size() <= 80 &&
+        data.notes is string && data.notes.size() <= 1000 &&
+        data.operator_initials is string && data.operator_initials.size() <= 20 &&
+        data.date_scanned is string && data.date_scanned.size() <= 64 &&
+        data.last_updated is string && data.last_updated.size() <= 64 &&
+        data.movement_started_date is string && data.movement_started_date.size() <= 40 &&
+        data.movement_returned_date is string && data.movement_returned_date.size() <= 40 &&
+        data.movement_history is list &&
+        data.movement_history.size() <= 500 &&
+        (data.movement_history.size() == 0 || data.movement_history[0] is map) &&
+        isValidId(data.createdByUid) &&
+        isValidId(data.updatedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ---------- Collection Rules ----------
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidAdminUser(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidAdminUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        isAdmin();
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /hospitals/{hospitalId} {
+      allow get: if isValidId(hospitalId) && (
+        isAdmin() ||
+        (isApprovedHospitalUser() && userHospitalId() == hospitalId)
+      );
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+        isValidId(hospitalId) &&
+        isValidHospital(incoming()) &&
+        incoming().hospitalId == hospitalId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isSignedIn() &&
+        isValidId(hospitalId) &&
+        isValidHospital(incoming()) &&
+        incoming().hospitalId == existing().hospitalId &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'province', 'district', 'active', 'updatedAt']);
+      allow delete: if isValidId(hospitalId) && isAdmin();
+    }
+
+    match /users/{userId} {
+      // PII isolated to profile owner or National Admin
+      allow get: if isValidId(userId) && (
+        isAdmin() ||
+        (isSignedIn() && request.auth.uid == userId)
+      );
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().approvedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().role == 'national_admin' || exists(/databases/$(database)/documents/hospitals/$(incoming().hospitalId))) &&
+        isAdmin();
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().approvedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (incoming().role == 'national_admin' || exists(/databases/$(database)/documents/hospitals/$(incoming().hospitalId))) &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'hospitalId', 'hospitalName', 'province', 'district', 'active', 'updatedAt', 'approvedBy']);
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /access_requests/{userId} {
+      // PII isolated to request owner or National Admin
+      allow get: if isValidId(userId) && (
+        isAdmin() ||
+        (isSignedIn() && request.auth.uid == userId)
+      );
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidAccessRequest(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidAccessRequest(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note', 'updatedAt'])) ||
+          (
+            request.auth.uid == userId &&
+            existing().status != 'approved' &&
+            incoming().status == 'pending' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'requestedFacility', 'requestedProvince', 'requestedDistrict', 'operatorInitials', 'status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && (isAdmin() || (isSignedIn() && request.auth.uid == userId));
+    }
+
+    match /cylinders/{cylinderDocId} {
+      allow get: if isValidId(cylinderDocId) && (
+        isAdmin() ||
+        (isApprovedHospitalUser() && existing().hospitalId == userHospitalId())
+      );
+      allow list: if isAdmin() || (
+        isApprovedHospitalUser() &&
+        resource.data.hospitalId == userHospitalId()
+      );
+      allow create: if isSignedIn() &&
+        isValidId(cylinderDocId) &&
+        isValidCylinder(incoming()) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isApprovedHospitalUser() && incoming().hospitalId == userHospitalId())
+        ) &&
+        hospitalIsActive(incoming().hospitalId);
+      allow update: if isSignedIn() &&
+        isValidId(cylinderDocId) &&
+        isValidCylinder(incoming()) &&
+        incoming().hospitalId == existing().hospitalId &&
+        incoming().cylinder_id == existing().cylinder_id &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isApprovedHospitalUser() &&
+            existing().hospitalId == userHospitalId() &&
+            hospitalIsActive(existing().hospitalId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'hospitalName', 'barcode_qr', 'serial_number', 'owner', 'gas_type', 'source',
+              'cylinder_size', 'working_pressure', 'oxygen_volume_l', 'remaining_oxygen_volume_l',
+              'province', 'district', 'facility', 'department_ward', 'service_point',
+              'content_status', 'operational_status', 'physical_condition',
+              'manufacture_date', 'last_hydrostatic_test', 'next_test_due',
+              'valve_type', 'notes', 'operator_initials', 'date_scanned', 'last_updated',
+              'movement_started_date', 'movement_returned_date', 'movement_history',
+              'updatedByUid', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(cylinderDocId) && (
+        isAdmin() ||
+        (isApprovedHospitalUser() && existing().hospitalId == userHospitalId() && hospitalIsActive(existing().hospitalId))
+      );
+    }
+  }
+}
