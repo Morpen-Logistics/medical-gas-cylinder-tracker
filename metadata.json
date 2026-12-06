@@ -1,0 +1,10 @@
+{
+  "name": "Medical Gas Cylinder Tracker",
+  "description": "Offline-ready medical oxygen cylinder asset, movement, and utilisation tracker for Papua New Guinea health facilities.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

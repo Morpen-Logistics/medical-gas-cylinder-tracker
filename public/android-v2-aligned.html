@@ -1,0 +1,2557 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Medical Gas Cylinder Tracker</title>
+<style>
+:root{
+  --nav:#0b3046;
+  --blue:#087fae;
+  --blue-dark:#066990;
+  --cyan:#1ca8cf;
+  --bg:#f4f7f9;
+  --surface:#ffffff;
+  --surface-subtle:#f8fafc;
+  --text:#132531;
+  --muted:#526673;
+  --line:#dce4ea;
+  --line-soft:#edf2f5;
+  --green:#16805b;
+  --orange:#d87918;
+  --red:#c44141;
+  --purple:#7358b5;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  -webkit-font-smoothing:antialiased;
+}
+button,input,select,textarea{font:inherit}
+.mono{font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace}
+.tabular{font-variant-numeric:tabular-nums}
+
+/* Partner Header */
+.partner-header{
+  border-bottom:1px solid var(--line);
+  background:linear-gradient(to bottom,#f8fbfd,#ffffff,#eef4f8);
+  box-shadow:inset 0 1px 0 #ffffff;
+  position:relative;
+}
+.partner-banner-inner{
+  max-width:1680px;
+  margin:0 auto;
+  padding:8px 16px;
+}
+.partner-banner-inner img{
+  display:block;
+  width:100%;
+  max-height:112px;
+  margin:0 auto;
+  object-fit:contain;
+  object-position:center;
+  filter:drop-shadow(0 2px 3px rgba(11,48,70,.16));
+}
+.partner-banner-inner img.embossed{
+  filter:url(#partner-logo-emboss);
+}
+.partner-credit{
+  margin:0;
+  padding:6px 16px;
+  text-align:center;
+  background:rgba(255,255,255,.92);
+  border-top:1px solid rgba(220,228,234,.85);
+  color:#2f698f;
+  font-size:13px;
+  font-weight:600;
+  font-style:italic;
+  line-height:1.4;
+}
+
+/* Top Bar & 3D Cylinder Plaque */
+.top{
+  position:sticky;
+  top:0;
+  z-index:30;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  padding:7px 18px;
+  background:var(--nav);
+  border-bottom:1px solid rgba(15,39,54,.85);
+  color:#fff;
+}
+.top-left{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-width:0;
+}
+.brand{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-width:0;
+  text-decoration:none;
+  color:#fff;
+}
+.brand-title{
+  font-size:17px;
+  font-weight:700;
+  letter-spacing:-0.015em;
+  color:#fff;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.plaque-outer{
+  position:relative;
+  flex-shrink:0;
+  border-radius:8px;
+  border:1px solid #96b2c2;
+  background:linear-gradient(135deg,#ffffff 0%,#e3eef5 50%,#9fb8c7 100%);
+  padding:2px;
+  box-shadow:0 4px 10px rgba(0,0,0,.35),0 1px 2px rgba(0,0,0,.25),inset 0 1px 1px rgba(255,255,255,.95);
+}
+.plaque-well{
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:32px;
+  height:42px;
+  overflow:hidden;
+  border-radius:6px;
+  border:1px solid #b4cad7;
+  background:linear-gradient(135deg,#f6fafc 0%,#ddeaf2 52%,#c1d3e0 100%);
+  padding:2px;
+  box-shadow:inset 0 1.5px 4px rgba(11,48,70,.24),inset 0 -1px 1.5px rgba(255,255,255,.9),inset 0 0 0 1px rgba(255,255,255,.65);
+}
+.plaque-sheen{
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:linear-gradient(45deg,transparent 0%,rgba(255,255,255,.35) 55%,rgba(255,255,255,.6) 100%);
+}
+.plaque-well img{
+  position:relative;
+  z-index:2;
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  filter:url(#cylinder-emboss-relief);
+}
+.search{
+  flex:1;
+  max-width:440px;
+}
+.search input{
+  width:100%;
+  padding:8px 12px;
+  border-radius:8px;
+  border:1px solid rgba(255,255,255,.22);
+  background:rgba(255,255,255,.11);
+  color:#fff;
+  font-size:13px;
+}
+.search input::placeholder{color:#cbdbe4}
+.search input:focus{
+  outline:none;
+  border-color:#7ad2ec;
+  background:rgba(255,255,255,.17);
+}
+.menu-toggle{
+  display:none;
+  border:1px solid rgba(255,255,255,.28);
+  border-radius:8px;
+  background:rgba(255,255,255,.12);
+  color:#fff;
+  padding:7px 11px;
+  font-size:13px;
+  font-weight:700;
+  cursor:pointer;
+  flex-shrink:0;
+}
+
+/* Shell Layout & Sidebar */
+.layout{
+  max-width:1680px;
+  margin:0 auto;
+  display:flex;
+  min-height:calc(100vh - 150px);
+}
+.side{
+  width:232px;
+  flex-shrink:0;
+  padding:16px 12px;
+  background:var(--surface);
+  border-right:1px solid var(--line);
+}
+.side-sticky{
+  position:sticky;
+  top:72px;
+}
+.side small{
+  display:block;
+  padding:10px 10px 6px;
+  color:#64748b;
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:0.04em;
+  text-transform:uppercase;
+}
+.side button{
+  width:100%;
+  display:flex;
+  align-items:center;
+  gap:9px;
+  border:0;
+  background:none;
+  text-align:left;
+  padding:9px 11px;
+  margin-bottom:2px;
+  border-radius:8px;
+  color:#334155;
+  font-size:13.5px;
+  font-weight:500;
+  cursor:pointer;
+  transition:background-color .15s,color .15s;
+}
+.side button svg{
+  width:16px;
+  height:16px;
+  flex-shrink:0;
+}
+.side button:hover{
+  background:#f0f9ff;
+  color:var(--blue);
+}
+.side button.active{
+  background:#e8f5fa;
+  color:var(--blue);
+  font-weight:700;
+}
+.side button.active:hover{
+  background:#d8eff7;
+}
+.side-footer-count{
+  margin-top:14px;
+  padding:10px 11px 0;
+  border-top:1px solid var(--line-soft);
+  font-size:12px;
+  color:var(--muted);
+}
+
+/* Main Content */
+.main{
+  flex:1;
+  min-width:0;
+  padding:18px 20px;
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+}
+
+/* Cards & Controls */
+.card{
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:16px;
+}
+.cardhead{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  align-items:baseline;
+  gap:8px;
+  padding-bottom:10px;
+  margin-bottom:12px;
+  border-bottom:1px solid var(--line-soft);
+}
+.cardhead h2{
+  margin:0;
+  font-size:16px;
+  font-weight:700;
+  color:var(--nav);
+}
+.card-sub{
+  margin:2px 0 0;
+  font-size:12px;
+  color:var(--muted);
+}
+.card-meta{
+  font-size:12px;
+  font-weight:600;
+  color:var(--muted);
+}
+
+/* Buttons */
+.btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  border:1px solid var(--line);
+  background:#fff;
+  color:#334155;
+  border-radius:8px;
+  padding:8px 13px;
+  font-size:13px;
+  font-weight:600;
+  cursor:pointer;
+  transition:background-color .15s,border-color .15s;
+  white-space:nowrap;
+}
+.btn:hover{background:#f8fafc}
+.btn:disabled{opacity:.48;cursor:not-allowed}
+.btn.primary{
+  background:var(--blue);
+  border-color:var(--blue);
+  color:#fff;
+}
+.btn.primary:hover{background:var(--blue-dark)}
+.btn.subtle{
+  border-color:rgba(8,127,174,.32);
+  background:#e8f5fa;
+  color:var(--blue);
+}
+.btn.subtle:hover{background:#d7eff7}
+.btn.danger{
+  border-color:#fecaca;
+  background:#fff;
+  color:var(--red);
+}
+.btn.danger:hover{background:#fef2f2}
+.btn.small{
+  padding:4px 8px;
+  font-size:11.5px;
+  border-radius:6px;
+}
+
+/* Form Fields */
+.field label{
+  display:block;
+  font-size:11.5px;
+  color:var(--muted);
+  font-weight:600;
+  margin-bottom:4px;
+}
+.field select,.field input,.field textarea{
+  width:100%;
+  padding:7px 10px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:#fff;
+  color:var(--text);
+  font-size:13px;
+}
+.field select:focus,.field input:focus,.field textarea:focus{
+  outline:none;
+  border-color:var(--blue);
+  box-shadow:0 0 0 2px rgba(8,127,174,.18);
+}
+.field input+input,.field select+input{margin-top:6px}
+.field input[readonly],.field input:disabled,.field select:disabled,.field textarea:disabled{
+  background:#f1f5f9;
+  color:#475569;
+  cursor:not-allowed;
+}
+.field input[readonly]{font-weight:600}
+.required:after{content:' *';color:var(--red)}
+
+
+/* Tables */
+.tablewrap{overflow-x:auto}
+.table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:12px;
+}
+.table th,.table td{
+  padding:9px 10px;
+  border-bottom:1px solid var(--line-soft);
+  text-align:left;
+  white-space:nowrap;
+}
+.table thead tr{
+  background:var(--surface-subtle);
+  border-bottom:1px solid var(--line);
+}
+.table th{
+  color:#475569;
+  font-size:11px;
+  font-weight:600;
+}
+.table tbody tr:hover{background:#f0f9ff66}
+.table th.num,.table td.num{text-align:right}
+.c-full{color:#047857;font-weight:600}
+.c-partial{color:var(--blue);font-weight:600}
+.c-empty{color:#b45309;font-weight:600}
+.c-unknown{color:#64748b;font-weight:500}
+.cond-serviceable{color:#047857}
+.cond-test{color:#b45309;font-weight:600}
+.cond-bad{color:#b91c1c;font-weight:600}
+.overdue{color:#b91c1c;font-weight:700}
+.actions{
+  display:inline-flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:5px;
+}
+
+/* Empty & Notices */
+.empty-box{
+  border:1px dashed var(--line);
+  border-radius:10px;
+  background:#f8fafc;
+  padding:28px 18px;
+  text-align:center;
+}
+.empty-box p{
+  margin:0;
+  font-size:13.5px;
+  font-weight:600;
+  color:#334155;
+}
+.empty-box small{
+  display:block;
+  margin-top:4px;
+  font-size:12px;
+  color:var(--muted);
+}
+.notice{
+  padding:10px 14px;
+  border-radius:8px;
+  border:1px solid #fde68a;
+  background:#fffbeb;
+  color:#78350f;
+  font-size:12.5px;
+  line-height:1.45;
+}
+.notice-row{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-bottom:14px;
+}
+.notice-row p{margin:0;flex:1;min-width:220px}
+.alert-err{
+  margin-bottom:14px;
+  padding:10px 14px;
+  border-radius:8px;
+  border:1px solid #fecaca;
+  background:#fef2f2;
+  color:#991b1b;
+  font-size:12.5px;
+  font-weight:600;
+}
+
+/* Pagination */
+.pager-bar{
+  margin-top:14px;
+  padding-top:12px;
+  border-top:1px solid var(--line-soft);
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+.pageinfo{font-size:12px;color:var(--muted)}
+.pagination{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.pagebtn{
+  min-width:32px;
+  border:1px solid var(--line);
+  background:#fff;
+  color:#334155;
+  border-radius:7px;
+  padding:5px 9px;
+  font-size:12px;
+  font-weight:600;
+  cursor:pointer;
+}
+.pagebtn:hover:not(:disabled){background:#f8fafc}
+.pagebtn:disabled{opacity:.42;cursor:not-allowed}
+.pagebtn.active{background:var(--blue);border-color:var(--blue);color:#fff}
+
+/* Modals */
+.overlay{
+  display:none;
+  position:fixed;
+  inset:0;
+  z-index:50;
+  background:rgba(15,23,42,.58);
+  align-items:center;
+  justify-content:center;
+  padding:14px;
+}
+.overlay.open{display:flex}
+.modal{
+  width:min(880px,100%);
+  max-height:94vh;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  background:#fff;
+  border:1px solid var(--line);
+  border-radius:14px;
+  box-shadow:0 24px 48px rgba(15,23,42,.24);
+}
+.modal.wide-modal{width:min(1040px,100%)}
+.modal.narrow-modal{width:min(490px,100%)}
+.modalhead{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  padding:15px 20px;
+  border-bottom:1px solid var(--line);
+}
+.modalhead h2{
+  margin:0;
+  font-size:17px;
+  font-weight:700;
+  color:var(--nav);
+}
+.modalbody{
+  padding:18px 20px;
+  overflow-y:auto;
+}
+.close{
+  border:1px solid var(--line);
+  background:#fff;
+  color:#475569;
+  border-radius:8px;
+  padding:6px 11px;
+  font-size:12.5px;
+  font-weight:600;
+  cursor:pointer;
+}
+.close:hover{background:#f8fafc}
+.scanbox{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:14px;
+}
+.camera{
+  min-height:208px;
+  border:2px dashed #8fc5d8;
+  border-radius:12px;
+  background:#f2f9fc;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  padding:16px;
+}
+.camera video{
+  display:none;
+  width:100%;
+  max-height:220px;
+  border-radius:8px;
+  background:#0f172a;
+}
+.camera video.on{display:block}
+.scancontrols{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  justify-content:center;
+  margin-top:12px;
+}
+.manual{
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:#f8fafc;
+  padding:14px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.lookup-row{
+  display:flex;
+  gap:8px;
+}
+.lookup-row input{flex:1;min-width:0}
+.section-divider{
+  margin:18px 0 12px;
+  padding-bottom:6px;
+  border-bottom:1px solid var(--line-soft);
+  font-size:14px;
+  font-weight:700;
+  color:var(--nav);
+}
+.formgrid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:11px;
+}
+.wide{grid-column:1/-1}
+.modalactions{
+  display:flex;
+  gap:8px;
+  justify-content:flex-end;
+  flex-wrap:wrap;
+  margin-top:18px;
+  padding-top:14px;
+  border-top:1px solid var(--line);
+}
+.toast{
+  display:none;
+  position:fixed;
+  right:16px;
+  bottom:16px;
+  z-index:70;
+  background:var(--nav);
+  border:1px solid #334155;
+  color:#fff;
+  padding:11px 16px;
+  border-radius:10px;
+  font-size:12.5px;
+  font-weight:500;
+  max-width:360px;
+  box-shadow:0 10px 25px rgba(15,23,42,.28);
+}
+.fileinput{display:none}
+.hidden{display:none!important}
+.change-list{
+  margin:0;
+  padding-left:14px;
+  white-space:normal;
+  min-width:190px;
+}
+.change-list li{margin:2px 0}
+.change-field{font-weight:600;color:#1e293b}
+
+/* Responsive Breakpoints */
+@media(max-width:800px){
+  .layout{display:block}
+  .side{display:none;width:100%;border-right:0;border-bottom:1px solid var(--line);box-shadow:0 10px 24px rgba(15,23,42,.12)}
+  .side-sticky{position:static}
+  .side.mobile-open{display:block;max-height:70vh;overflow-y:auto}
+  .menu-toggle{display:inline-flex;align-items:center}
+  .top{flex-wrap:wrap;padding:8px 12px;gap:10px}
+  .search{order:3;flex-basis:100%;max-width:none}
+  .brand-title{font-size:15px}
+  .main{padding:14px 12px}
+  .scanbox,.formgrid{grid-template-columns:1fr}
+}
+@media(max-width:540px){
+  .brand-title{font-size:14px}
+}
+</style>
+</head>
+<body>
+
+<header class="partner-header">
+  <svg width="0" height="0" style="position:absolute;pointer-events:none;overflow:hidden" aria-hidden="true">
+    <defs>
+      <filter id="partner-logo-emboss" x="-4%" y="-12%" width="108%" height="128%" color-interpolation-filters="sRGB">
+        <feGaussianBlur in="SourceAlpha" stdDeviation="1" result="blurAlpha"/>
+        <feSpecularLighting in="blurAlpha" surfaceScale="2.6" specularConstant="0.65" specularExponent="22" lighting-color="#ffffff" result="specLight">
+          <feDistantLight azimuth="225" elevation="50"/>
+        </feSpecularLighting>
+        <feComposite in="specLight" in2="SourceAlpha" operator="in" result="specBevel"/>
+        <feComposite in="SourceGraphic" in2="specBevel" operator="arithmetic" k1="0" k2="1" k3="0.48" k4="0" result="litGraphic"/>
+        <feDropShadow in="litGraphic" dx="1.2" dy="2.4" stdDeviation="1.4" flood-color="#0b3046" flood-opacity="0.28"/>
+      </filter>
+      <filter id="cylinder-emboss-relief" x="-18%" y="-10%" width="142%" height="126%" color-interpolation-filters="sRGB">
+        <feGaussianBlur in="SourceAlpha" stdDeviation="1.1" result="blurAlpha"/>
+        <feSpecularLighting in="blurAlpha" surfaceScale="3" specularConstant="0.72" specularExponent="20" lighting-color="#ffffff" result="specLight">
+          <feDistantLight azimuth="225" elevation="48"/>
+        </feSpecularLighting>
+        <feComposite in="specLight" in2="SourceAlpha" operator="in" result="specBevel"/>
+        <feComposite in="SourceGraphic" in2="specBevel" operator="arithmetic" k1="0" k2="1" k3="0.52" k4="0" result="litCylinder"/>
+        <feDropShadow in="litCylinder" dx="1.8" dy="2.5" stdDeviation="1.5" flood-color="#0b3046" flood-opacity="0.45"/>
+      </filter>
+    </defs>
+  </svg>
+  <div class="partner-banner-inner">
+    <img id="partnerBannerImg" src="data:image/jpeg;base64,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la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/wAdNFFAB/aVr/z1/wDHTR/aVr/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAH9pWv/PX/AMdNH9pWv/PX/z1/8AHTRRQAf2la/89f8Ax00f2la/89f/AB00UUAf/9k=" alt="PNG Department of Health, United States of America, and EpiC partner banner">
+  </div>
+  <p class="partner-credit">An initiative of the EpiC PNG LOX Expansion Project, in partnership with the PNG NDoH, funded by the US DOS.</p>
+</header>
+
+<header class="top">
+  <div class="top-left">
+    <button type="button" class="menu-toggle" id="menuToggleBtn" aria-controls="sideNav" aria-expanded="false">&#9776; Menu</button>
+    <div class="brand">
+      <div class="plaque-outer" aria-hidden="true">
+        <div class="plaque-well">
+          <div class="plaque-sheen"></div>
+          <img src="data:image/png;base64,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" alt="Medical oxygen cylinder emblem">
+        </div>
+      </div>
+      <span class="brand-title">Medical Oxygen Cylinder Tracker</span>
+    </div>
+  </div>
+  <div class="search">
+    <input id="globalSearch" type="search" placeholder="Search cylinder ID, barcode, serial, facility, or location...">
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="side" id="sideNav" aria-label="Main navigation">
+    <div class="side-sticky">
+      <small>OPERATIONS</small>
+      <button type="button" class="active" id="sideRegister">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="5" height="5"/><rect x="16" y="3" width="5" height="5"/><rect x="3" y="16" width="5" height="5"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>
+        <span>Scan / Register</span>
+      </button>
+
+      <small>DATA</small>
+      <button type="button" id="sideImport">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span>Import CSV</span>
+      </button>
+      <button type="button" id="sideExport">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>Export CSV</span>
+      </button>
+      <button type="button" id="sideEmailCsv">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+        <span>Email CSV</span>
+      </button>
+      <button type="button" id="sideBlankDashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+        <span>Blank Dashboard</span>
+      </button>
+      <button type="button" id="sideShowRecords" style="display:none">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span>Show Saved Records</span>
+      </button>
+
+      <div class="side-footer-count tabular" id="sidebarCount">0 cylinders saved locally</div>
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <input type="file" id="csvFile" class="fileinput" accept=".csv,text/csv">
+
+    <div id="dashboardHiddenNotice" class="notice" style="display:none">
+      Dashboard records are hidden, but your saved data is still retained. Choose "Show Saved Records" from the menu to display it again.
+    </div>
+
+    <section id="registerSection" class="card" aria-labelledby="registerHeading">
+      <div class="cardhead">
+        <div>
+          <h2 id="registerHeading">Cylinder Register</h2>
+          <p id="registerPeriodLabel" class="card-sub">All saved cylinder scans and movements</p>
+        </div>
+        <span id="recordCount" class="card-meta tabular">0 entries</span>
+      </div>
+      <div class="tablewrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>No.</th>
+              <th>Cylinder ID</th>
+              <th>Barcode / QR</th>
+              <th>Tracking Serial</th>
+              <th>Owner</th>
+              <th>Gas / Size</th>
+              <th class="num">Pressure (kPa)</th>
+              <th class="num">Rem. (L)</th>
+              <th>Facility</th>
+              <th>District</th>
+              <th>From</th>
+              <th>To</th>
+              <th>Content</th>
+              <th>Status</th>
+              <th>Condition</th>
+              <th>Next Test Due</th>
+              <th>Entry Type</th>
+              <th>Event Timestamp</th>
+              <th class="num">Hours at Unit</th>
+              <th>Operator</th>
+              <th class="num">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="empty-box" id="empty" style="display:none;margin-top:10px">
+        <p id="emptyTitle">No cylinder entries match your search.</p>
+        <small id="emptySubtitle">Try broadening your search query, or use Scan / Register or Import CSV.</small>
+      </div>
+      <div class="pager-bar" id="pagerBar">
+        <div class="pageinfo tabular" id="pageInfo"></div>
+        <nav class="pagination" id="pagination" aria-label="Register pagination"></nav>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Registration / Movement / Edit Modal -->
+<div class="overlay" id="registerModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal">
+    <div class="modalhead">
+      <h2 id="modalTitle">Scan and Register Cylinder</h2>
+      <button type="button" class="close" id="closeModal">Close</button>
+    </div>
+    <div class="modalbody">
+      <div class="notice notice-row">
+        <p id="modalNotice">Scan or enter a barcode. Use Lookup to switch existing cylinders to Movement mode; a tracking serial generates automatically when issued to a clinical unit.</p>
+        <button type="button" class="btn small subtle" id="switchToMoveBtn" style="display:none">Record Movement Instead</button>
+      </div>
+      <div class="alert-err" id="modalError" style="display:none"></div>
+
+      <div class="scanbox">
+        <div class="camera">
+          <div id="cameraPlaceholder">
+            <b style="font-size:14px;color:#0b3046">Barcode / QR Scanner</b>
+            <p style="margin:4px 0 0;font-size:12px;color:#526673">Scan via device camera or decode from an uploaded photo.</p>
+            <div class="scancontrols">
+              <button type="button" class="btn primary small" id="startCamera">Start Camera</button>
+              <button type="button" class="btn small" id="uploadBarcodeImage">Upload Image</button>
+              <input type="file" id="barcodeImageFile" accept="image/*" hidden>
+            </div>
+            <img id="barcodeImagePreview" alt="Barcode preview" style="display:none;max-width:100%;max-height:140px;margin:10px auto 0;border-radius:8px;border:1px solid var(--line)">
+            <div id="imageScanStatus" style="margin-top:6px;font-size:12px;font-weight:600;color:#334155"></div>
+          </div>
+          <video id="video" playsinline muted></video>
+          <button type="button" class="btn danger small" id="stopCameraBtn" style="display:none;margin-top:8px">Stop Camera</button>
+        </div>
+
+        <div class="manual">
+          <div class="field">
+            <label for="cylinderId">Automatically generated Cylinder ID</label>
+            <input id="cylinderId" class="mono" readonly placeholder="Generated when PNG province is selected">
+          </div>
+          <div class="field">
+            <label for="serial">Tracking Serial Number (new serial per issue cycle)</label>
+            <input id="serial" class="mono" readonly placeholder="Generated when issued to a clinical unit">
+          </div>
+          <div class="field">
+            <label for="barcode" class="required">Barcode / QR Value</label>
+            <div class="lookup-row">
+              <input id="barcode" class="mono" placeholder="Scan or type barcode / QR">
+              <button type="button" class="btn small" id="lookupBarcodeBtn">Lookup</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <h3 class="section-divider" id="formSectionTitle">Cylinder &amp; Location Information</h3>
+      <div class="formgrid" id="formGrid">
+        <div class="field">
+          <label for="owner">Owner</label>
+          <select id="owner"><option value="BOC">BOC</option><option value="Other">Other</option></select>
+          <input id="ownerOther" style="display:none" placeholder="Enter owner">
+        </div>
+        <div class="field">
+          <label for="gasType">Gas Type</label>
+          <select id="gasType"><option value="Medical Oxygen">Medical Oxygen</option><option value="Other">Other</option></select>
+          <input id="gasTypeOther" style="display:none" placeholder="Enter gas type">
+        </div>
+        <div class="field">
+          <label for="source">Source</label>
+          <select id="source"><option value="BOC">BOC</option><option value="Other">Other</option></select>
+          <input id="sourceOther" style="display:none" placeholder="Enter source">
+        </div>
+        <div class="field">
+          <label for="size" class="required">Cylinder Size</label>
+          <select id="size">
+            <option value="G">G (3,400 L)</option>
+            <option value="E">E (680 L)</option>
+            <option value="C">C (300 L)</option>
+            <option value="Other">Other</option>
+          </select>
+          <input id="sizeOther" style="display:none" placeholder="Enter size">
+        </div>
+        <div class="field">
+          <label for="pressure">Working Pressure on Receipt (kPa)</label>
+          <input id="pressure" type="number" min="0" step="any" class="mono tabular" placeholder="e.g. 20000">
+        </div>
+        <div class="field">
+          <label for="oxygenVolume">Full Oxygen Volume on Receipt (L)</label>
+          <input id="oxygenVolume" type="number" min="0.001" step="any" class="mono tabular" placeholder="Auto-filled for G/E/C or enter litres">
+        </div>
+        <div class="field" id="movementPressureField" style="display:none">
+          <label for="movementPressure" id="movementPressureLabel">Measured Cylinder Pressure (kPa)</label>
+          <input id="movementPressure" type="number" min="0" step="any" class="mono tabular" placeholder="0 to 20000">
+        </div>
+        <div class="field" id="remainingOxygenField" style="display:none">
+          <label for="remainingOxygenVolume" id="remainingOxygenLabel" class="required">Remaining Oxygen Volume (L)</label>
+          <input id="remainingOxygenVolume" type="number" min="0" step="any" class="mono tabular" placeholder="Calculated from pressure or enter litres">
+        </div>
+        <div class="field">
+          <label for="province" class="required">Province</label>
+          <input id="province" list="entryProvinceOptions" placeholder="Select or type a PNG province">
+          <datalist id="entryProvinceOptions"></datalist>
+        </div>
+        <div class="field">
+          <label for="district" class="required">District</label>
+          <input id="district" placeholder="District name">
+        </div>
+        <div class="field">
+          <label for="facility" class="required">Facility</label>
+          <input id="facility" placeholder="Hospital or health centre">
+        </div>
+        <div class="field">
+          <label for="department">Entity / Unit From</label>
+          <select id="department"></select>
+          <input id="departmentOther" style="display:none" placeholder="Enter Entity / Unit From">
+        </div>
+        <div class="field">
+          <label for="servicePoint" id="servicePointLabel">Entity / Unit To</label>
+          <select id="servicePoint"></select>
+          <input id="servicePointOther" style="display:none" placeholder="Enter Entity / Unit To">
+        </div>
+        <div class="field">
+          <label for="contentStatus">Content Status</label>
+          <select id="contentStatus">
+            <option value="Full">Full</option>
+            <option value="Partially Full">Partial</option>
+            <option value="Empty">Empty</option>
+            <option value="Unknown">Unknown</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="operationalStatus">Operational Status</label>
+          <select id="operationalStatus">
+            <option value="Delivery">Delivery</option>
+            <option value="Issued">Issued</option>
+            <option value="Returned">Returned</option>
+            <option value="Quarantined">Quarantined</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="condition">Physical Condition</label>
+          <select id="condition">
+            <option value="Serviceable">Serviceable</option>
+            <option value="Test/Inspection Required">Test/Inspection Required</option>
+            <option value="Damaged">Damaged</option>
+            <option value="Condemned">Condemned</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="manufactureDate">Manufacture Date</label>
+          <input type="date" id="manufactureDate" class="mono tabular">
+        </div>
+        <div class="field">
+          <label for="lastTest">Last Hydrostatic Test</label>
+          <input type="date" id="lastTest" class="mono tabular">
+        </div>
+        <div class="field">
+          <label for="nextTest">Next Test Due</label>
+          <input type="date" id="nextTest" class="mono tabular">
+        </div>
+        <div class="field">
+          <label for="operatorInitials" class="required">Operator Initials</label>
+          <input id="operatorInitials" type="text" maxlength="10" autocomplete="off" class="mono" style="text-transform:uppercase" placeholder="e.g. JD">
+        </div>
+        <div class="field wide">
+          <label for="notes">Notes</label>
+          <textarea id="notes" rows="2" placeholder="Optional handover, inspection, or condition notes"></textarea>
+        </div>
+      </div>
+
+      <div class="modalactions">
+        <button type="button" class="btn" id="cancelModal">Cancel</button>
+        <button type="button" class="btn primary" id="saveCylinder">Save Cylinder</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Movement History Modal -->
+<div class="overlay" id="movementHistoryModal" role="dialog" aria-modal="true" aria-labelledby="movementHistoryTitle">
+  <div class="modal wide-modal">
+    <div class="modalhead">
+      <div>
+        <h2 id="movementHistoryTitle">Cylinder Entry History</h2>
+        <div id="movementHistorySub" class="card-sub"></div>
+      </div>
+      <button type="button" class="close" id="closeMovementHistory">Close</button>
+    </div>
+    <div class="modalbody">
+      <div class="notice" style="margin-bottom:12px">
+        Only the latest non-registration history entry can be deleted to preserve chain-of-custody integrity.
+      </div>
+      <div class="tablewrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Date / Time</th>
+              <th>Event</th>
+              <th>Metadata Changes</th>
+              <th>From</th>
+              <th>To</th>
+              <th>Status / Content</th>
+              <th>Cycle Serial</th>
+              <th class="num">Rem. (L)</th>
+              <th class="num">Pressure (kPa)</th>
+              <th>Operator</th>
+              <th>Notes</th>
+              <th class="num">Action</th>
+            </tr>
+          </thead>
+          <tbody id="movementHistoryRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Email CSV Fallback Modal -->
+<div class="overlay" id="emailCsvModal" role="dialog" aria-modal="true" aria-labelledby="emailCsvTitle">
+  <div class="modal narrow-modal">
+    <div class="modalhead">
+      <h2 id="emailCsvTitle">Email / Share CSV</h2>
+      <button type="button" class="close" id="closeEmailModal">Close</button>
+    </div>
+    <div class="modalbody">
+      <p style="margin:0 0 12px;font-size:13px;color:#334155;line-height:1.5" id="emailCsvDesc">
+        WebView sharing is unavailable on this device. Choose how to send the exported CSV:
+      </p>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button type="button" class="btn primary" id="downloadEmlBtn">Download .eml Email Draft (CSV Pre-Attached)</button>
+        <button type="button" class="btn" id="downloadCsvMailtoBtn">Download CSV &amp; Open Email App</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+'use strict';
+
+const STORE_KEY='oxygenCylinderRecords';
+const DASHBOARD_HIDDEN_KEY='oxygenCylinderDashboardHidden';
+const STANDARD_CYLINDERS={G:3400,E:680,C:300};
+const STANDARD_FULL_PRESSURE=20000;
+
+const CSV_HEADERS=[
+  'cylinder_id','barcode_qr','serial_number','owner','gas_type','source','cylinder_size',
+  'working_pressure','oxygen_volume_l','province','district','facility','department_ward',
+  'service_point','content_status','operational_status','physical_condition',
+  'manufacture_date','last_hydrostatic_test','next_test_due','valve_type','notes',
+  'operator_initials','date_scanned','last_updated','movement_started_date',
+  'movement_returned_date','movement_history'
+];
+
+const PROVINCE_CODES={
+  'Autonomous Region of Bougainville':'ARoB','New Ireland':'NIP','East New Britain':'ENB',
+  'West New Britain':'WNB','Manus':'MAN','West Sepik':'WSP','East Sepik':'ESP',
+  'Madang':'MAD','Morobe':'MOR','Northern':'ORO','Milne Bay':'MBP','Central':'CEN',
+  'National Capital District':'NCD','Gulf':'GUL','Western':'WES','Southern Highlands':'SHP',
+  'Hela':'HEL','Enga':'ENG','Western Highlands':'WHP','Jiwaka':'JKA','Simbu':'SMB',
+  'Eastern Highlands':'EHP'
+};
+
+const STANDARD_UNITS=[
+  'Central Cylinder Store','Transit Point','Emergency Department','Operating Theatre',
+  'Maternity Ward','Medical Ward','Surgical Ward','Paediatric Ward','Labour Ward',
+  'O&G Ward','Outpatient Department','ICU','Other'
+];
+
+const AMENDMENT_FIELD_LABELS={
+  barcode_qr:'Barcode / QR',
+  owner:'Owner',
+  gas_type:'Gas type',
+  source:'Source',
+  cylinder_size:'Cylinder size',
+  working_pressure:'Working pressure (kPa)',
+  oxygen_volume_l:'Full oxygen volume on receipt (L)',
+  province:'Province',
+  district:'District',
+  facility:'Facility',
+  physical_condition:'Physical condition',
+  manufacture_date:'Manufacture date',
+  last_hydrostatic_test:'Last hydrostatic test',
+  next_test_due:'Next test due',
+  notes:'Notes',
+  operator_initials:'Operator initials'
+};
+
+const $=id=>document.getElementById(id);
+const modal=$('registerModal'),toast=$('toast');
+let records=[],dashboardHidden=false,currentPage=1,editingId=null,movementRecordId=null;
+let stream=null,detector=null,scanning=false,rafId=null,toastTimer=null,lastPreviewUrl=null;
+const PAGE_SIZE=25;
+const OTHER_PAIRS=[
+  ['owner','ownerOther'],['gasType','gasTypeOther'],['source','sourceOther'],
+  ['size','sizeOther'],['department','departmentOther'],['servicePoint','servicePointOther']
+];
+
+function safe(v){
+  return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+}
+function norm(v){
+  return String(v??'').trim().toLowerCase().replace(/\s+/g,' ');
+}
+function val(id){
+  return ($(id)?.value||'').trim();
+}
+function say(msg){
+  toast.textContent=msg;
+  toast.style.display='block';
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>{toast.style.display='none'},3800);
+}
+function setModalError(msg){
+  const el=$('modalError');
+  if(!msg){el.style.display='none';el.textContent='';return}
+  el.textContent=msg;
+  el.style.display='block';
+}
+function formatDateTime(value){
+  if(!value)return'';
+  const d=new Date(String(value));
+  return Number.isNaN(d.getTime())?String(value):d.toLocaleString();
+}
+function dateOnly(value){
+  const m=String(value??'').match(/^(\d{4}-\d{2}-\d{2})/);
+  return m?m[1]:'';
+}
+function localDateKey(d){
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function today(){
+  return localDateKey(new Date());
+}
+function formatNum(v,decimals=1){
+  const n=Number(v);
+  return Number.isFinite(n)?n.toLocaleString(undefined,{maximumFractionDigits:decimals}):'—';
+}
+
+/* ---------- Domain Logic (PC Parity) ---------- */
+// Plain numbers default to kPa (matches PC cylinderLogic.ts)
+function normalizePressure(value){
+  const text=String(value??'').trim();
+  if(!text)return'';
+  const match=text.match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*(kpa|kilopascals?|bar|bars|mpa|psi)?$/i);
+  if(!match)return text;
+  const amount=Number(match[1]);
+  if(!Number.isFinite(amount))return text;
+  const unit=(match[2]||'kpa').toLowerCase();
+  const factor=(unit==='bar'||unit==='bars')?100:unit==='mpa'?1000:unit==='psi'?6.894757:1;
+  return String(Number((amount*factor).toFixed(3)));
+}
+function parsePressureNumber(value){
+  const n=normalizePressure(value);
+  if(n==='')return null;
+  const num=Number(n);
+  return Number.isFinite(num)?num:null;
+}
+function getStandardCapacity(size){
+  return STANDARD_CYLINDERS[String(size||'').trim().toUpperCase()]||0;
+}
+function getReferenceVolume(size,explicitVol){
+  const num=(explicitVol!==undefined&&explicitVol!=='')?Number(explicitVol):NaN;
+  if(Number.isFinite(num)&&num>0)return num;
+  return getStandardCapacity(size);
+}
+function getReferencePressure(workingPressure){
+  const p=parsePressureNumber(workingPressure);
+  return p!==null&&p>0?p:STANDARD_FULL_PRESSURE;
+}
+function pressureToVolume(pressureKpa,refVol,refPress=STANDARD_FULL_PRESSURE){
+  if(refVol<=0||refPress<=0)return 0;
+  return Number(((pressureKpa/refPress)*refVol).toFixed(3));
+}
+function volumeToPressure(volL,refVol,refPress=STANDARD_FULL_PRESSURE){
+  if(refVol<=0||refPress<=0)return 0;
+  return Number(((volL/refVol)*refPress).toFixed(3));
+}
+function contentStatusGroup(value){
+  const s=norm(value);
+  return (s==='partially full'||s==='partial')?'partial':s;
+}
+function canonicalContentStatus(value){
+  const g=contentStatusGroup(value);
+  if(g==='full')return'Full';
+  if(g==='partial')return'Partially Full';
+  if(g==='empty')return'Empty';
+  if(g==='unknown')return'Unknown';
+  return String(value??'').trim()||'Unknown';
+}
+function displayContentStatus(value){
+  return contentStatusGroup(value)==='partial'?'Partial':String(value||'');
+}
+function getProvinceCode(name){
+  const key=Object.keys(PROVINCE_CODES).find(p=>norm(p)===norm(name));
+  return key?PROVINCE_CODES[key]:'';
+}
+function canonicalProvince(name){
+  return Object.keys(PROVINCE_CODES).find(p=>norm(p)===norm(name))||String(name||'').trim();
+}
+function facilityCode(name){
+  return String(name||'').trim().split(/[^A-Za-z0-9]+/).filter(Boolean).map(p=>p[0]).join('').toUpperCase();
+}
+function unitCode(name){
+  const key=norm(name),known={'emergency department':'ED','maternity ward':'MAT','icu':'ICU','o&g ward':'OG','surgical ward':'SUR','paediatric ward':'PAED','outpatient department':'OPD','medical ward':'MED','operating theatre':'OT','labour ward':'LAB'};
+  if(known[key])return known[key];
+  return key.split(/[^a-z0-9]+/).filter(Boolean).map(p=>p[0]).join('').toUpperCase();
+}
+function isCentralStore(v){return /^central cylinder stor(age|e)$/i.test(norm(v))}
+function isTransitPoint(v){const n=norm(v);return n.startsWith('transit point')||n==='transit'}
+function isSupplyLocation(v){return isCentralStore(v)||isTransitPoint(v)}
+function isUnitLocation(v){const n=norm(v);return !!n&&!isSupplyLocation(n)&&n!=='boc'&&n!=='other'&&n!=='supplier'}
+function isWardLocation(v){const n=norm(v);return !!n&&!isCentralStore(n)&&!isTransitPoint(n)&&n!=='boc'&&n!=='other'}
+function isTrackingSerialIssue(from,to,op){return norm(op)==='issued'&&isSupplyLocation(from)&&isUnitLocation(to)}
+
+function isOutboundMovement(from,to,op){
+  const out=op==='Delivery'||op==='Issued';
+  return out&&isCentralStore(from)&&!!to&&!isCentralStore(to)&&(op!=='Issued'||!isTransitPoint(to));
+}
+function isReturnedMovement(from,to,op){
+  return (op==='Returned'||op==='Quarantined')&&isCentralStore(to)&&!!from&&!isCentralStore(from);
+}
+function hoursBetween(start,end){
+  const s=new Date(start||'').getTime(),e=new Date(end||'').getTime();
+  if(!Number.isFinite(s)||!Number.isFinite(e))return null;
+  return Math.max(0,(e-s)/3600000).toFixed(1);
+}
+function movementDatesFromHistory(history){
+  let started='',returned='';
+  const ordered=(history||[]).slice().sort((a,b)=>Date.parse(a.timestamp||'')-Date.parse(b.timestamp||''));
+  for(const e of ordered){
+    const et=norm(e.event_type);
+    if(et==='registration'||et==='update'){
+      if(et==='registration'&&norm(e.operational_status)==='issued'&&isSupplyLocation(e.from_location)&&isUnitLocation(e.to_location)){
+        started=dateOnly(e.timestamp);returned='';
+      }
+      continue;
+    }
+    if(isOutboundMovement(e.from_location||'',e.to_location||'',e.operational_status||'')||(norm(e.operational_status)==='issued'&&isSupplyLocation(e.from_location)&&isUnitLocation(e.to_location))){
+      if(!started||returned){started=dateOnly(e.timestamp);returned=''}
+    }else if((isReturnedMovement(e.from_location||'',e.to_location||'',e.operational_status||'')||(['returned','quarantined'].includes(norm(e.operational_status))&&isSupplyLocation(e.to_location)))&&started){
+      returned=dateOnly(e.timestamp);
+    }
+  }
+  return{movement_started_date:started,movement_returned_date:returned};
+}
+function currentEntryValues(record){
+  const events=Array.isArray(record.movement_history)?record.movement_history:[];
+  const last=events[events.length-1];
+  if(!last)return record;
+  const isUpd=norm(last.event_type)==='update';
+  return{
+    ...record,
+    department_ward:isUpd?(last.department_ward??record.department_ward):(last.from_location||record.department_ward||''),
+    service_point:isUpd?(last.service_point??record.service_point):(last.to_location||record.service_point||''),
+    content_status:canonicalContentStatus(last.content_status||record.content_status),
+    operational_status:last.operational_status||record.operational_status,
+    physical_condition:last.physical_condition||record.physical_condition,
+    operator_initials:last.operator_initials||record.operator_initials,
+    serial_number:last.serial_number??record.serial_number,
+    notes:last.notes===undefined?record.notes:last.notes
+  };
+}
+function currentLocation(record){
+  const history=Array.isArray(record.movement_history)?record.movement_history:[];
+  for(let i=history.length-1;i>=0;i--){
+    const e=history[i];
+    if(norm(e.event_type)==='update')continue;
+    if(e.to_location)return String(e.to_location).trim();
+  }
+  return String(record.service_point||record.department_ward||'').trim();
+}
+function currentRemainingVolume(record){
+  const history=Array.isArray(record.movement_history)?record.movement_history:[];
+  for(let i=history.length-1;i>=0;i--){
+    const v=history[i].remaining_oxygen_volume_l;
+    if(v!==undefined&&v!=='')return Number(v);
+  }
+  if(record.remaining_oxygen_volume_l!==undefined&&record.remaining_oxygen_volume_l!==''){
+    return Number(record.remaining_oxygen_volume_l);
+  }
+  return contentStatusGroup(record.content_status)==='full'?record.oxygen_volume_l:'';
+}
+function normalizeLoadedRecord(raw){
+  const history=Array.isArray(raw.movement_history)
+    ?raw.movement_history.map(e=>({...e,content_status:canonicalContentStatus(e.content_status||raw.content_status)}))
+    :[];
+  const sortedHistory=history.slice().sort((a,b)=>Date.parse(a.timestamp||'')-Date.parse(b.timestamp||''));
+  const normalizedPressure=normalizePressure(raw.working_pressure);
+  const size=String(raw.cylinder_size||'').trim();
+  const volume=(raw.oxygen_volume_l!==undefined&&raw.oxygen_volume_l!=='')?Number(raw.oxygen_volume_l):(getStandardCapacity(size)||'');
+  const base={
+    cylinder_id:String(raw.cylinder_id||'').trim(),
+    barcode_qr:String(raw.barcode_qr||'').trim(),
+    serial_number:String(raw.serial_number||'').trim(),
+    owner:String(raw.owner||'BOC').trim(),
+    gas_type:String(raw.gas_type||'Medical Oxygen').trim(),
+    source:String(raw.source||'BOC').trim(),
+    cylinder_size:size,
+    working_pressure:normalizedPressure,
+    oxygen_volume_l:volume,
+    remaining_oxygen_volume_l:(raw.remaining_oxygen_volume_l!==undefined&&raw.remaining_oxygen_volume_l!=='')?Number(raw.remaining_oxygen_volume_l):'',
+    province:canonicalProvince(String(raw.province||'')),
+    district:String(raw.district||'').trim(),
+    facility:String(raw.facility||'').trim(),
+    department_ward:String(raw.department_ward||'').trim(),
+    service_point:String(raw.service_point||'').trim(),
+    content_status:canonicalContentStatus(raw.content_status),
+    operational_status:String(raw.operational_status||'Delivery').trim(),
+    physical_condition:String(raw.physical_condition||'Serviceable').trim(),
+    manufacture_date:String(raw.manufacture_date||'').trim(),
+    last_hydrostatic_test:String(raw.last_hydrostatic_test||'').trim(),
+    next_test_due:String(raw.next_test_due||'').trim(),
+    valve_type:String(raw.valve_type||'').trim(),
+    notes:String(raw.notes||'').trim(),
+    operator_initials:String(raw.operator_initials||'').trim(),
+    date_scanned:String(raw.date_scanned||raw.last_updated||'').trim(),
+    last_updated:String(raw.last_updated||raw.date_scanned||'').trim(),
+    movement_started_date:String(raw.movement_started_date||'').trim(),
+    movement_returned_date:String(raw.movement_returned_date||'').trim(),
+    movement_history:sortedHistory
+  };
+  if(sortedHistory.length){
+    const d=movementDatesFromHistory(sortedHistory);
+    if(d.movement_started_date){
+      base.movement_started_date=d.movement_started_date;
+      base.movement_returned_date=d.movement_returned_date;
+    }
+  }
+  return base;
+}
+
+function loadStore(){
+  try{
+    const parsed=JSON.parse(localStorage.getItem(STORE_KEY)||'[]');
+    records=Array.isArray(parsed)?parsed.map(normalizeLoadedRecord):[];
+  }catch{records=[]}
+  try{dashboardHidden=localStorage.getItem(DASHBOARD_HIDDEN_KEY)==='true'}catch{dashboardHidden=false}
+}
+function saveStore(){
+  try{
+    localStorage.setItem(STORE_KEY,JSON.stringify(records));
+    return true;
+  }catch{
+    say('Warning: browser storage is full or unavailable. Changes were not saved.');
+    return false;
+  }
+}
+
+/* ---------- Identifiers & Cycle Rules ---------- */
+function generateCylinderId(provinceName){
+  const code=getProvinceCode(provinceName);
+  if(!code)return'';
+  const nums=records.map(r=>String(r.cylinder_id||'')).filter(x=>x.toLowerCase().startsWith(code.toLowerCase()+'-')).map(x=>{const m=x.match(/-(\d+)$/);return m?Number(m[1]):0});
+  return code+'-'+String((nums.length?Math.max(...nums):0)+1).padStart(3,'0');
+}
+function collectAllSerials(){
+  const set=new Set();
+  records.forEach(r=>{
+    if(r.serial_number)set.add(norm(r.serial_number));
+    (r.movement_history||[]).forEach(e=>{if(e.serial_number)set.add(norm(e.serial_number))});
+  });
+  return [...set];
+}
+function generateTrackingSerial(provinceName,facName,spName,sizeStr){
+  const pCode=getProvinceCode(provinceName),fCode=facilityCode(facName),uCode=unitCode(spName),sCode=String(sizeStr||'').trim().toUpperCase();
+  if(!pCode||!fCode||!uCode||!sCode)return'';
+  const prefix=[pCode,fCode,uCode,sCode].join('-');
+  const pattern=new RegExp('^'+prefix.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'-(\\d+)$','i');
+  const existing=collectAllSerials();
+  const nums=existing.map(s=>{const m=s.match(pattern);return m?Number(m[1]):0});
+  let n=(nums.length?Math.max(...nums):0)+1;
+  let serial=prefix+'-'+String(n).padStart(3,'0');
+  const existingSet=new Set(existing);
+  while(existingSet.has(norm(serial))){n++;serial=prefix+'-'+String(n).padStart(3,'0')}
+  return serial;
+}
+function checkTrackingMovement(record,from,to,operation,content,remaining){
+  const history=(record.movement_history||[]).slice().sort((a,b)=>Date.parse(a.timestamp||'')-Date.parse(b.timestamp||''));
+  let open=null;
+  for(const e of history){
+    if(norm(e.event_type)==='update')continue;
+    const op=norm(e.operational_status);
+    if(op==='issued'&&isSupplyLocation(e.from_location)&&isUnitLocation(e.to_location)){
+      if(!open)open=e;
+    }else if(open&&(op==='returned'||op==='quarantined')&&isSupplyLocation(e.to_location)){
+      open=null;
+    }
+  }
+  const op=norm(operation);
+  if(op==='issued'){
+    if(open)return{error:'Cylinder already has an open tracking cycle.'};
+    if(!isSupplyLocation(from)||!isUnitLocation(to)){
+      return{error:'Issue must originate at a Central Store or Transit Point and end at a clinical unit.'};
+    }
+    return{state:'Open',id:record.cylinder_id+'-'+new Date().toISOString()};
+  }
+  if(op==='returned'||op==='quarantined'){
+    if(op==='returned'){
+      if(!open)return{error:'Return requires an open issue cycle.'};
+      if(norm(from)!==norm(open.to_location)||!isSupplyLocation(to)){
+        return{error:'Return must originate at the currently issued unit and end at a store or transit point.'};
+      }
+      if(!['empty','partial'].includes(contentStatusGroup(content))){
+        return{error:'Returned cylinders must have Content Status set to Empty or Partial.'};
+      }
+      if(open.remaining_oxygen_volume_l!==undefined&&open.remaining_oxygen_volume_l!==''&&Number(remaining)>Number(open.remaining_oxygen_volume_l)){
+        return{error:'Return oxygen volume cannot exceed the volume recorded on issue.'};
+      }
+      return{state:'Closed',id:open.tracking_cycle_id||open.transaction_id||''};
+    }
+    if(open&&norm(from)===norm(open.to_location)&&isSupplyLocation(to)){
+      if(open.remaining_oxygen_volume_l!==undefined&&open.remaining_oxygen_volume_l!==''&&Number(remaining)>Number(open.remaining_oxygen_volume_l)){
+        return{error:'Return oxygen volume cannot exceed the volume recorded on issue.'};
+      }
+      return{state:'Closed',id:open.tracking_cycle_id||open.transaction_id||''};
+    }
+  }
+  return{state:open?'Open':'Not Issued',id:(open&&open.tracking_cycle_id)||''};
+}
+
+/* ---------- Register Entries & Search (PC Parity) ---------- */
+function matchesSearch(item,query){
+  const q=String(query||'').trim().toLowerCase();
+  if(!q)return true;
+  return Object.entries(item).some(([k,v])=>{
+    if(k==='movement_history'&&Array.isArray(v))return JSON.stringify(v).toLowerCase().includes(q);
+    return String(v??'').toLowerCase().includes(q);
+  });
+}
+
+function buildRegisterEntries(source){
+  const rows=[],nowIso=new Date().toISOString();
+  source.forEach(record=>{
+    const events=Array.isArray(record.movement_history)?record.movement_history:[];
+    if(!events.length){
+      const ts=record.date_scanned||record.last_updated||'';
+      const retSup=['returned','quarantined'].includes(norm(record.operational_status))&&isSupplyLocation(currentLocation(record));
+      const endTs=retSup?(record.last_updated||ts):nowIso;
+      rows.push({
+        ...record,
+        event_type:'Registration',
+        event_timestamp:ts,
+        from_location:record.department_ward||'',
+        to_location:record.service_point||record.department_ward||'',
+        tracking_cycle_id:'',tracking_state:'',measured_pressure_kpa:'',
+        remaining_oxygen_volume_l:(record.remaining_oxygen_volume_l!==''&&record.remaining_oxygen_volume_l!==undefined)?record.remaining_oxygen_volume_l:(contentStatusGroup(record.content_status)==='full'?record.oxygen_volume_l:''),
+        _isLatestEntry:true,_eventIndex:0,_hoursAtDepartment:ts?hoursBetween(ts,endTs):null
+      });
+      return;
+    }
+    events.forEach((event,index)=>{
+      const ts=event.timestamp||record.date_scanned||record.last_updated||'';
+      const eventType=event.event_type||(index===0?'Registration':'Movement');
+      const isUpd=norm(eventType)==='update';
+      const nextEvent=events[index+1];
+      const nextTs=nextEvent&&nextEvent.timestamp;
+      const isLatest=index===events.length-1;
+      const eventOp=norm(event.operational_status||record.operational_status);
+      const retSup=(eventOp==='returned'||eventOp==='quarantined')&&isSupplyLocation(event.to_location||record.service_point);
+      let hoursAtUnit=null;
+      if(ts&&!isUpd){
+        if(nextTs)hoursAtUnit=hoursBetween(ts,nextTs);
+        else if(isLatest)hoursAtUnit=retSup?'0.0':hoursBetween(ts,nowIso);
+      }
+      const content=canonicalContentStatus(event.content_status||record.content_status);
+      rows.push({
+        ...record,
+        event_type:eventType,
+        event_timestamp:ts,
+        from_location:isUpd?'':(event.from_location||record.department_ward||''),
+        to_location:isUpd?'':(event.to_location||record.service_point||''),
+        department_ward:isUpd?(event.department_ward||record.department_ward):(event.from_location||record.department_ward||''),
+        service_point:isUpd?(event.service_point||record.service_point):(event.to_location||record.service_point||''),
+        content_status:content,
+        operational_status:event.operational_status||record.operational_status,
+        physical_condition:event.physical_condition||record.physical_condition,
+        operator_initials:event.operator_initials||record.operator_initials,
+        serial_number:event.serial_number??record.serial_number,
+        remaining_oxygen_volume_l:event.remaining_oxygen_volume_l===undefined?(eventType==='Registration'&&contentStatusGroup(content)==='full'?(record.oxygen_volume_l||''):''):event.remaining_oxygen_volume_l,
+        notes:event.notes===undefined?record.notes:event.notes,
+        tracking_cycle_id:event.tracking_cycle_id||'',
+        tracking_state:event.tracking_state||'',
+        measured_pressure_kpa:event.measured_pressure_kpa??'',
+        _isLatestEntry:isLatest,_eventIndex:index,_hoursAtDepartment:hoursAtUnit
+      });
+    });
+  });
+  return rows.sort((a,b)=>new Date(b.event_timestamp||0).getTime()-new Date(a.event_timestamp||0).getTime());
+}
+
+/* ---------- Dashboard Render ---------- */
+function buildPageNumbers(cur,total){
+  if(total<=7)return Array.from({length:total},(_,i)=>i+1);
+  const pages=[1];
+  if(cur>3)pages.push('...');
+  for(let p=Math.max(2,cur-1);p<=Math.min(total-1,cur+1);p++)pages.push(p);
+  if(cur<total-2)pages.push('...');
+  pages.push(total);
+  return pages;
+}
+
+function render(){
+  $('dashboardHiddenNotice').style.display=dashboardHidden?'block':'none';
+  $('sideBlankDashboard').style.display=dashboardHidden?'none':'flex';
+  $('sideShowRecords').style.display=dashboardHidden?'flex':'none';
+  $('sidebarCount').textContent=records.length+' '+(records.length===1?'cylinder':'cylinders')+' saved locally';
+
+  const activeRecords=dashboardHidden?[]:records;
+  const query=val('globalSearch');
+  const entries=buildRegisterEntries(activeRecords).filter(e=>matchesSearch(e,query));
+  const total=entries.length,totalPages=Math.max(1,Math.ceil(total/PAGE_SIZE));
+  if(currentPage>totalPages)currentPage=totalPages;
+  const start=(currentPage-1)*PAGE_SIZE,pageRows=entries.slice(start,start+PAGE_SIZE),td=today();
+
+  $('registerPeriodLabel').textContent=query?'Filtered by search: "'+query+'"':'All saved cylinder scans and movements';
+  $('recordCount').textContent=total+' '+(total===1?'entry':'entries')+(query?' matching search':'');
+
+  if(!total){
+    $('rows').innerHTML='';
+    $('empty').style.display='block';
+    $('pagerBar').style.display='none';
+    if(dashboardHidden){
+      $('emptyTitle').textContent='Dashboard is blank. Your saved records are retained.';
+      $('emptySubtitle').textContent='Choose "Show Saved Records" from the menu to restore the view.';
+    }else if(!records.length){
+      $('emptyTitle').textContent='The cylinder register is empty.';
+      $('emptySubtitle').textContent='Use Scan / Register or Import CSV to begin logging cylinder movements.';
+    }else{
+      $('emptyTitle').textContent='No cylinder entries match your search.';
+      $('emptySubtitle').textContent='Try broadening your search query in the top search bar.';
+    }
+    return;
+  }
+
+  $('empty').style.display='none';
+  $('pagerBar').style.display='flex';
+  $('rows').innerHTML=pageRows.map((r,idx)=>{
+    const overdue=!!r.next_test_due&&r.next_test_due<td;
+    const pDisp=normalizePressure((r.measured_pressure_kpa!==''&&r.measured_pressure_kpa!==undefined)?r.measured_pressure_kpa:r.working_pressure);
+    const pTxt=pDisp?Number(pDisp).toLocaleString():'—';
+    const remTxt=(r.remaining_oxygen_volume_l!==''&&r.remaining_oxygen_volume_l!==undefined)?formatNum(r.remaining_oxygen_volume_l):'—';
+    const cg=contentStatusGroup(r.content_status);
+    const cCls=cg==='full'?'c-full':cg==='partial'?'c-partial':cg==='empty'?'c-empty':'c-unknown';
+    const cn=norm(r.physical_condition);
+    const condCls=cn==='serviceable'?'cond-serviceable':cn==='test/inspection required'?'cond-test':(cn==='damaged'||cn==='condemned')?'cond-bad':'';
+    const hCount=(r.movement_history||[]).length;
+    const acts=[
+      r._isLatestEntry?`<button type="button" class="btn small subtle" data-move="${safe(r.cylinder_id)}">Move</button>`:'',
+      `<button type="button" class="btn small" data-hist="${safe(r.cylinder_id)}">History (${hCount})</button>`,
+      r._isLatestEntry?`<button type="button" class="btn small" data-edit="${safe(r.cylinder_id)}">Edit</button>`:'',
+      r._isLatestEntry?`<button type="button" class="btn small danger" data-del="${safe(r.cylinder_id)}">Delete</button>`:''
+    ].filter(Boolean).join('');
+
+    return`<tr>
+      <td class="mono tabular" style="color:#64748b">${start+idx+1}</td>
+      <td class="mono" style="font-weight:700;color:#0b3046">${safe(r.cylinder_id)}</td>
+      <td class="mono">${safe(r.barcode_qr)}</td>
+      <td class="mono">${safe(r.serial_number)||'—'}</td>
+      <td>${safe(r.owner)}</td>
+      <td>${safe(r.gas_type)} / ${safe(r.cylinder_size)}</td>
+      <td class="num mono tabular">${safe(pTxt)}</td>
+      <td class="num mono tabular">${safe(remTxt)}</td>
+      <td>${safe(r.facility)}</td>
+      <td>${safe(r.district)}</td>
+      <td>${safe(r.department_ward)||'—'}</td>
+      <td>${safe(r.service_point)||'—'}</td>
+      <td class="${cCls}">${safe(displayContentStatus(r.content_status))}</td>
+      <td>${safe(r.operational_status)}</td>
+      <td class="${condCls}">${safe(r.physical_condition)}</td>
+      <td class="mono tabular ${overdue?'overdue':''}">${safe(r.next_test_due?(overdue?r.next_test_due+' (Overdue)':r.next_test_due):'—')}</td>
+      <td>${safe(r.event_type)}</td>
+      <td class="mono tabular" style="color:#475569">${safe(formatDateTime(r.event_timestamp)||'—')}</td>
+      <td class="num mono tabular">${r._hoursAtDepartment===null?'—':safe(r._hoursAtDepartment+' h')}</td>
+      <td class="mono">${safe(r.operator_initials)||'—'}</td>
+      <td class="num"><div class="actions">${acts}</div></td>
+    </tr>`;
+  }).join('');
+
+  $('rows').querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>{
+    const rec=records.find(x=>x.cylinder_id===b.dataset.move);
+    if(rec)openMovement(rec);
+  });
+  $('rows').querySelectorAll('[data-hist]').forEach(b=>b.onclick=()=>openMovementHistory(b.dataset.hist));
+  $('rows').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEdit(b.dataset.edit));
+  $('rows').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
+    const rec=records.find(x=>x.cylinder_id===b.dataset.del);
+    if(!rec)return;
+    if(confirm('Delete cylinder '+rec.cylinder_id+' ('+rec.barcode_qr+') and all of its movement history?')){
+      records=records.filter(x=>x.cylinder_id!==rec.cylinder_id);
+      if(saveStore()){render();say('Cylinder '+rec.cylinder_id+' and its movement history deleted.')}
+    }
+  });
+
+  $('pageInfo').textContent=`Showing ${start+1}–${Math.min(start+PAGE_SIZE,total)} of ${total} entries`;
+  const pg=$('pagination');
+  pg.innerHTML='';
+  if(totalPages>1){
+    const prevBtn=document.createElement('button');prevBtn.type='button';prevBtn.className='pagebtn';prevBtn.textContent='‹';prevBtn.disabled=currentPage<=1;prevBtn.onclick=()=>{currentPage--;render()};pg.appendChild(prevBtn);
+    buildPageNumbers(currentPage,totalPages).forEach(item=>{
+      if(item==='...'){const sp=document.createElement('span');sp.textContent='…';sp.style.padding='0 4px';sp.style.color='#64748b';pg.appendChild(sp);return}
+      const b=document.createElement('button');b.type='button';b.className='pagebtn'+(item===currentPage?' active':'');b.textContent=String(item);b.onclick=()=>{currentPage=item;render()};pg.appendChild(b);
+    });
+    const nextBtn=document.createElement('button');nextBtn.type='button';nextBtn.className='pagebtn';nextBtn.textContent='›';nextBtn.disabled=currentPage>=totalPages;nextBtn.onclick=()=>{currentPage++;render()};pg.appendChild(nextBtn);
+  }
+}
+
+/* ---------- Modal Form Setup & Sync ---------- */
+$('entryProvinceOptions').innerHTML=Object.keys(PROVINCE_CODES).map(x=>`<option value="${safe(x)}"></option>`).join('');
+$('department').innerHTML=STANDARD_UNITS.map(x=>`<option value="${safe(x)}">${safe(x)}</option>`).join('');
+$('servicePoint').innerHTML='<option value="" disabled>Select destination</option>'+STANDARD_UNITS.map(x=>`<option value="${safe(x)}">${safe(x)}</option>`).join('');
+
+function otherValue(s,i){return $(s).value==='Other'?val(i):$(s).value}
+function setOther(s,i,v){
+  const opts=[...$(s).options].map(o=>o.value);
+  if(!v){$(s).selectedIndex=0;$(i).value='';$(i).style.display='none'}
+  else if(opts.includes(v)&&v!=='Other'){$(s).value=v;$(i).value='';$(i).style.display='none'}
+  else{$(s).value='Other';$(i).value=v;$(i).style.display='block'}
+}
+function selectedSize(){return otherValue('size','sizeOther').toUpperCase()}
+function currentMode(){return movementRecordId?'move':editingId?'edit':'register'}
+
+function activeRefVolume(){
+  if(movementRecordId){
+    const rec=records.find(r=>r.cylinder_id===movementRecordId);
+    if(rec)return getReferenceVolume(rec.cylinder_size,rec.oxygen_volume_l);
+  }
+  return getReferenceVolume(otherValue('size','sizeOther'),val('oxygenVolume')?Number(val('oxygenVolume')):'');
+}
+function activeRefPressure(){
+  if(movementRecordId){
+    const rec=records.find(r=>r.cylinder_id===movementRecordId);
+    if(rec)return getReferencePressure(rec.working_pressure);
+  }
+  return getReferencePressure(val('pressure'));
+}
+function refreshRemainingVisibility(){
+  const mode=currentMode();
+  const show=mode==='move'||(mode==='register'&&(contentStatusGroup($('contentStatus').value)!=='full'||$('operationalStatus').value==='Issued'));
+  $('movementPressureField').style.display=show?'block':'none';
+  $('remainingOxygenField').style.display=show?'block':'none';
+  const refV=activeRefVolume(),refP=activeRefPressure();
+  $('movementPressureLabel').textContent='Measured Cylinder Pressure (kPa)'+(refV>0?` (0–${refP.toLocaleString()} kPa)`:'');
+  $('movementPressure').placeholder='0 to '+refP;
+  $('movementPressure').max=String(refP);
+  $('remainingOxygenLabel').className=mode==='move'?'required':'';
+  $('remainingOxygenVolume').placeholder=refV>0?`Calculated from pressure (max ${refV} L)`:'Enter measured litres';
+}
+
+function updateGeneratedIdentifiers(){
+  const mode=currentMode();
+  if(mode==='edit'){
+    const rec=records.find(r=>r.cylinder_id===editingId);
+    if(rec){$('cylinderId').value=rec.cylinder_id||'';$('serial').value=rec.serial_number||''}
+    return;
+  }
+  if(mode==='register'){
+    const pCode=getProvinceCode(val('province'));
+    $('cylinderId').value=pCode?generateCylinderId(val('province')):'';
+  }
+  const rec=movementRecordId?records.find(r=>r.cylinder_id===movementRecordId):null;
+  const prov=rec?rec.province:val('province');
+  const fac=rec?rec.facility:val('facility');
+  const sz=rec?rec.cylinder_size:selectedSize();
+  const from=otherValue('department','departmentOther'),to=otherValue('servicePoint','servicePointOther');
+  if(isTrackingSerialIssue(from,to,$('operationalStatus').value)){
+    $('serial').value=generateTrackingSerial(prov,fac,to,sz)||'';
+  }else{
+    $('serial').value=(rec&&rec.serial_number)||'';
+  }
+}
+
+OTHER_PAIRS.forEach(([s,i])=>{
+  $(s).addEventListener('change',()=>{
+    const o=$(s).value==='Other';
+    $(i).style.display=o?'block':'none';
+    if(!o)$(i).value='';
+    if(s==='size')syncVolumeOnSizeChange();
+    if(s==='department'||s==='servicePoint')updateMovementStatusFromDestination();
+    updateGeneratedIdentifiers();
+  });
+});
+
+function syncVolumeOnSizeChange(){
+  if(movementRecordId)return;
+  const cap=getStandardCapacity(otherValue('size','sizeOther'));
+  if(cap>0){
+    const p=val('pressure'),v=val('oxygenVolume');
+    if(p!==''){
+      const pn=Number(p);
+      if(Number.isFinite(pn)&&pn>=0)$('oxygenVolume').value=String(pressureToVolume(pn,cap,STANDARD_FULL_PRESSURE));
+    }else if(v!==''){
+      const vn=Number(v);
+      if(Number.isFinite(vn)&&vn>0)$('pressure').value=String(volumeToPressure(vn,cap,getReferencePressure(p)));
+    }
+  }
+  refreshRemainingVisibility();
+}
+$('sizeOther').addEventListener('input',syncVolumeOnSizeChange);
+
+$('pressure').addEventListener('input',()=>{
+  if(movementRecordId)return;
+  const cap=getStandardCapacity(otherValue('size','sizeOther'));
+  const raw=val('pressure');
+  if(cap>0){
+    if(raw==='')$('oxygenVolume').value='';
+    else{const n=Number(raw);if(Number.isFinite(n)&&n>=0)$('oxygenVolume').value=String(pressureToVolume(n,cap,STANDARD_FULL_PRESSURE))}
+  }
+  refreshRemainingVisibility();
+});
+$('oxygenVolume').addEventListener('input',()=>{
+  if(movementRecordId)return;
+  const cap=getStandardCapacity(otherValue('size','sizeOther'));
+  const raw=val('oxygenVolume');
+  if(cap>0){
+    if(raw==='')$('pressure').value='';
+    else{const n=Number(raw);if(Number.isFinite(n)&&n>=0)$('pressure').value=String(volumeToPressure(n,cap,STANDARD_FULL_PRESSURE))}
+  }
+  refreshRemainingVisibility();
+});
+$('movementPressure').addEventListener('input',()=>{
+  const refV=activeRefVolume(),refP=activeRefPressure(),raw=val('movementPressure');
+  if(refV>0){
+    if(raw==='')$('remainingOxygenVolume').value='';
+    else{const n=Number(raw);if(Number.isFinite(n)&&n>=0&&n<=refP)$('remainingOxygenVolume').value=String(pressureToVolume(n,refV,refP))}
+  }
+});
+$('remainingOxygenVolume').addEventListener('input',()=>{
+  const refV=activeRefVolume(),refP=activeRefPressure(),raw=val('remainingOxygenVolume');
+  if(refV>0){
+    if(raw==='')$('movementPressure').value='';
+    else{const n=Number(raw);if(Number.isFinite(n)&&n>=0&&n<=refV)$('movementPressure').value=String(volumeToPressure(n,refV,refP))}
+  }
+});
+
+function updateMovementStatusFromDestination(){
+  if(!movementRecordId)return;
+  const from=otherValue('department','departmentOther'),dest=otherValue('servicePoint','servicePointOther');
+  if($('operationalStatus').value!=='Quarantined'&&dest){
+    if(isSupplyLocation(dest)&&isUnitLocation(from))$('operationalStatus').value='Returned';
+    else if(isSupplyLocation(from)&&isUnitLocation(dest))$('operationalStatus').value='Issued';
+    else $('operationalStatus').value='Delivery';
+  }
+  updateGeneratedIdentifiers();
+}
+['departmentOther','servicePointOther'].forEach(id=>$(id).addEventListener('input',()=>{updateMovementStatusFromDestination();updateGeneratedIdentifiers()}));
+['province','district','facility','operationalStatus','contentStatus'].forEach(id=>{
+  $(id).addEventListener('input',()=>{updateGeneratedIdentifiers();refreshRemainingVisibility()});
+  $(id).addEventListener('change',()=>{updateGeneratedIdentifiers();refreshRemainingVisibility()});
+});
+
+const MOVE_ONLY_ENABLED=new Set(['department','departmentOther','servicePoint','servicePointOther','contentStatus','operationalStatus','condition','movementPressure','remainingOxygenVolume','notes','operatorInitials']);
+const EDIT_LOCKED=new Set(['department','departmentOther','servicePoint','servicePointOther','contentStatus','operationalStatus','movementPressure','remainingOxygenVolume']);
+
+function applyModalFieldLocks(mode){
+  $('formGrid').querySelectorAll('input,select,textarea').forEach(el=>{
+    if(mode==='move')el.disabled=!MOVE_ONLY_ENABLED.has(el.id);
+    else if(mode==='edit')el.disabled=EDIT_LOCKED.has(el.id);
+    else el.disabled=false;
+  });
+  $('startCamera').disabled=(mode==='move');
+  $('uploadBarcodeImage').disabled=(mode==='move');
+  $('lookupBarcodeBtn').style.display=(mode==='register')?'inline-flex':'none';
+  $('switchToMoveBtn').style.display=(mode==='edit')?'inline-flex':'none';
+  $('barcode').readOnly=(mode==='move');
+  $('formSectionTitle').textContent=mode==='move'?'Movement Details':'Cylinder & Location Information';
+  refreshRemainingVisibility();
+}
+
+function resetRegistrationForm(){
+  editingId=null;movementRecordId=null;
+  setModalError('');
+  ['barcode','cylinderId','serial','ownerOther','gasTypeOther','sourceOther','sizeOther','pressure','oxygenVolume','movementPressure','remainingOxygenVolume','province','district','facility','departmentOther','servicePointOther','manufactureDate','lastTest','nextTest','notes','operatorInitials'].forEach(id=>{if($(id))$(id).value=''});
+  OTHER_PAIRS.forEach(([,i])=>$(i).style.display='none');
+  $('owner').value='BOC';$('gasType').value='Medical Oxygen';$('source').value='BOC';$('size').value='G';
+  $('department').value='Central Cylinder Store';$('servicePoint').value='';
+  $('contentStatus').value='Full';$('operationalStatus').value='Delivery';$('condition').value='Serviceable';
+  $('barcodeImageFile').value='';$('barcodeImagePreview').removeAttribute('src');$('barcodeImagePreview').style.display='none';$('imageScanStatus').textContent='';
+  applyModalFieldLocks('register');
+}
+
+function fillRecordForm(rawRecord){
+  const r=currentEntryValues(rawRecord);
+  $('barcode').value=r.barcode_qr||'';
+  $('cylinderId').value=r.cylinder_id||'';
+  $('serial').value=r.serial_number||'';
+  setOther('owner','ownerOther',r.owner);
+  setOther('gasType','gasTypeOther',r.gas_type);
+  setOther('source','sourceOther',r.source);
+  setOther('size','sizeOther',r.cylinder_size);
+  setOther('department','departmentOther',r.department_ward);
+  setOther('servicePoint','servicePointOther',r.service_point);
+  $('pressure').value=r.working_pressure?normalizePressure(r.working_pressure):'';
+  $('oxygenVolume').value=(r.oxygen_volume_l!==undefined&&r.oxygen_volume_l!=='')?String(r.oxygen_volume_l):'';
+  $('province').value=r.province||'';
+  $('district').value=r.district||'';
+  $('facility').value=r.facility||'';
+  $('contentStatus').value=canonicalContentStatus(r.content_status||'Full');
+  if(r.operational_status)$('operationalStatus').value=r.operational_status;
+  if(r.physical_condition)$('condition').value=r.physical_condition;
+  $('manufactureDate').value=r.manufacture_date||'';
+  $('lastTest').value=r.last_hydrostatic_test||'';
+  $('nextTest').value=r.next_test_due||'';
+  $('notes').value=r.notes||'';
+  $('operatorInitials').value=r.operator_initials||'';
+}
+
+function openModal(){
+  resetRegistrationForm();
+  $('modalTitle').textContent='Scan and Register Cylinder';
+  $('modalNotice').textContent='Scan or enter a barcode. Use Lookup to switch existing cylinders to Movement mode; a tracking serial generates automatically when issued to a clinical unit.';
+  $('saveCylinder').textContent='Save Cylinder';
+  modal.classList.add('open');
+  updateGeneratedIdentifiers();
+  $('barcode').focus();
+}
+
+function openEdit(id){
+  const r=records.find(x=>x.cylinder_id===id);
+  if(!r)return say('Record not found.');
+  resetRegistrationForm();
+  editingId=id;
+  fillRecordForm(r);
+  applyModalFieldLocks('edit');
+  $('modalTitle').textContent='Edit Cylinder Metadata — '+id;
+  $('modalNotice').textContent='Asset metadata and maintenance dates can be amended here. Location, operational status, content state, and oxygen readings are locked to the Move flow to keep movement history accurate.';
+  $('saveCylinder').textContent='Update Metadata';
+  modal.classList.add('open');
+}
+
+function openMovement(record){
+  resetRegistrationForm();
+  editingId=record.cylinder_id;
+  movementRecordId=record.cylinder_id;
+  fillRecordForm(record);
+  const from=currentLocation(record);
+  setOther('department','departmentOther',from);
+  $('servicePoint').value='';$('servicePointOther').value='';$('servicePointOther').style.display='none';
+  $('operationalStatus').value='Delivery';
+  $('operatorInitials').value='';$('notes').value='';
+  const rem=currentRemainingVolume(record);
+  $('remainingOxygenVolume').value=(rem!==''&&rem!==undefined)?String(rem):'';
+  const refV=getReferenceVolume(record.cylinder_size,record.oxygen_volume_l);
+  const refP=getReferencePressure(record.working_pressure);
+  $('movementPressure').value=(rem!==''&&refV>0)?String(volumeToPressure(Number(rem),refV,refP)):'';
+  applyModalFieldLocks('move');
+  $('modalTitle').textContent='Record Movement — '+record.cylinder_id;
+  $('modalNotice').textContent='Confirm the current origin, choose a new destination, record measured pressure or volume, and enter operator initials. A fresh tracking serial is generated on every new issue.';
+  $('saveCylinder').textContent='Save Movement';
+  modal.classList.add('open');
+  $('servicePoint').focus();
+}
+
+$('switchToMoveBtn').onclick=()=>{
+  if(!editingId)return;
+  const r=records.find(x=>x.cylinder_id===editingId);
+  if(r)openMovement(r);
+};
+
+function lookupBarcodeMatch(raw){
+  const target=norm(raw);
+  if(!target)return null;
+  return records.find(r=>norm(r.barcode_qr)===target||norm(r.cylinder_id)===target)||null;
+}
+function handleExplicitBarcodeLookup(){
+  if(currentMode()!=='register')return;
+  const match=lookupBarcodeMatch(val('barcode'));
+  if(match){
+    openMovement(match);
+    say('Existing cylinder '+match.cylinder_id+' found. Switched to Movement mode.');
+  }else if(val('barcode')){
+    say('New barcode — complete cylinder details to register.');
+  }
+}
+$('lookupBarcodeBtn').onclick=handleExplicitBarcodeLookup;
+$('barcode').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&currentMode()==='register'){e.preventDefault();handleExplicitBarcodeLookup()}
+});
+
+/* ---------- Camera & Image Scanning ---------- */
+function stopCamera(){
+  scanning=false;
+  if(rafId!==null){cancelAnimationFrame(rafId);rafId=null}
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  $('video').srcObject=null;
+  $('video').classList.remove('on');
+  $('stopCameraBtn').style.display='none';
+  $('cameraPlaceholder').style.display='block';
+}
+async function startCamera(){
+  if(!('BarcodeDetector' in window))return say('Live barcode detection is unavailable in this browser. Enter the barcode manually or upload an image.');
+  try{
+    detector=new BarcodeDetector();
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    $('video').srcObject=stream;
+    $('video').classList.add('on');
+    $('cameraPlaceholder').style.display='none';
+    $('stopCameraBtn').style.display='inline-flex';
+    await $('video').play();
+    scanning=true;
+    scanLoop();
+  }catch{
+    stopCamera();
+    say('Camera access could not be started.');
+  }
+}
+async function scanLoop(){
+  if(!scanning)return;
+  try{
+    const codes=await detector.detect($('video'));
+    if(codes.length&&codes[0].rawValue){
+      const code=codes[0].rawValue.trim();
+      stopCamera();
+      const match=lookupBarcodeMatch(code);
+      if(match){openMovement(match);say('Existing cylinder '+match.cylinder_id+' detected. Switched to Movement mode.');return}
+      $('barcode').value=code;updateGeneratedIdentifiers();say('Code detected: '+code);return;
+    }
+  }catch{}
+  rafId=requestAnimationFrame(scanLoop);
+}
+$('startCamera').onclick=startCamera;
+$('stopCameraBtn').onclick=stopCamera;
+$('uploadBarcodeImage').onclick=()=>$('barcodeImageFile').click();
+$('barcodeImageFile').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  if(lastPreviewUrl)URL.revokeObjectURL(lastPreviewUrl);
+  lastPreviewUrl=URL.createObjectURL(f);
+  const img=$('barcodeImagePreview');img.src=lastPreviewUrl;img.style.display='block';
+  if(!('BarcodeDetector' in window)){$('imageScanStatus').textContent='Image uploaded. Enter the barcode manually.';e.target.value='';return}
+  try{
+    const bmp=await createImageBitmap(f),codes=await new BarcodeDetector().detect(bmp);
+    if(codes.length&&codes[0].rawValue){
+      const code=codes[0].rawValue.trim();
+      const match=lookupBarcodeMatch(code);
+      if(match){openMovement(match);$('imageScanStatus').textContent='Existing cylinder found. Switched to Movement mode.';return}
+      $('barcode').value=code;updateGeneratedIdentifiers();$('imageScanStatus').textContent='Decoded: '+code;
+    }else $('imageScanStatus').textContent='No barcode detected in image. Enter value manually.';
+  }catch{$('imageScanStatus').textContent='Automatic decoding failed. Enter value manually.'}
+  finally{e.target.value=''}
+};
+
+function closeModal(){
+  modal.classList.remove('open');
+  stopCamera();
+  if(lastPreviewUrl){URL.revokeObjectURL(lastPreviewUrl);lastPreviewUrl=null}
+  editingId=null;movementRecordId=null;
+  setModalError('');
+}
+$('sideRegister').onclick=openModal;
+$('closeModal').onclick=$('cancelModal').onclick=closeModal;
+modal.addEventListener('click',e=>{if(e.target===modal)closeModal()});
+
+/* ---------- Save Cylinder / Movement / Edit Metadata ---------- */
+$('saveCylinder').onclick=()=>{
+  setModalError('');
+  const barcode=val('barcode'),mode=currentMode();
+  if(!barcode)return setModalError('Barcode / QR value is required.');
+
+  if(mode==='register'){
+    const existing=lookupBarcodeMatch(barcode);
+    if(existing){openMovement(existing);return say('Existing cylinder '+existing.cylinder_id+' found. Switched to Movement mode.')}
+  }
+
+  if(mode==='move'){
+    const record=records.find(r=>r.cylinder_id===movementRecordId);
+    if(!record)return setModalError('Cylinder record not found.');
+    const from=otherValue('department','departmentOther'),to=otherValue('servicePoint','servicePointOther'),operator=val('operatorInitials').toUpperCase();
+    if(!from||!to||!operator)return setModalError('Origin, destination, and operator initials are required.');
+    if(norm(from)===norm(to))return setModalError('Choose a destination different from the current origin.');
+    if($('department').value==='Other'&&!val('departmentOther'))return setModalError('Complete the custom Entity / Unit From field.');
+    if($('servicePoint').value==='Other'&&!val('servicePointOther'))return setModalError('Complete the custom Entity / Unit To field.');
+
+    const refP=activeRefPressure(),mpRaw=val('movementPressure');
+    if(mpRaw!==''){
+      const mp=Number(mpRaw);
+      if(!Number.isFinite(mp)||mp<0||mp>refP)return setModalError('Measured cylinder pressure must be between 0 and '+refP.toLocaleString()+' kPa.');
+    }
+
+    const remRaw=val('remainingOxygenVolume'),remVol=Number(remRaw);
+    if(remRaw===''||!Number.isFinite(remVol)||remVol<0)return setModalError('Enter the measured remaining oxygen volume in litres.');
+    const regVol=Number(record.oxygen_volume_l),hasRegVol=Number.isFinite(regVol)&&regVol>0;
+    if(hasRegVol&&remVol>regVol)return setModalError('Remaining oxygen volume cannot exceed the full volume recorded on receipt.');
+
+    const status=$('contentStatus').value,cg=contentStatusGroup(status);
+    if(cg==='full'&&hasRegVol&&Math.abs(remVol-regVol)>Math.max(0.01,regVol*0.001))return setModalError('A Full cylinder must match its recorded full oxygen volume.');
+    if(cg==='empty'&&remVol>0.01)return setModalError('An Empty cylinder must have 0 litres remaining.');
+    if(cg==='partial'&&(remVol<=0||(hasRegVol&&remVol>=regVol)))return setModalError('A Partial cylinder must have a positive volume strictly below its recorded full volume.');
+
+    const tracking=checkTrackingMovement(record,from,to,$('operationalStatus').value,status,remVol);
+    if(tracking.error)return setModalError(tracking.error);
+
+    const now=new Date().toISOString();
+    const newSerial=isTrackingSerialIssue(from,to,$('operationalStatus').value)
+      ?generateTrackingSerial(record.province,record.facility,to,record.cylinder_size)
+      :(record.serial_number||'');
+
+    const event={
+      event_type:'Movement',timestamp:now,from_location:from,to_location:to,
+      operational_status:$('operationalStatus').value,
+      content_status:canonicalContentStatus(status),
+      physical_condition:$('condition').value,
+      operator_initials:operator,
+      remaining_oxygen_volume_l:remVol,
+      measured_pressure_kpa:mpRaw===''?'':Number(mpRaw),
+      tracking_cycle_id:tracking.id,
+      tracking_state:tracking.state,
+      serial_number:newSerial,
+      notes:val('notes')
+    };
+
+    const previous=JSON.parse(JSON.stringify(record));
+    const nextHistory=[...(Array.isArray(record.movement_history)?record.movement_history:[]),event];
+    const dates=movementDatesFromHistory(nextHistory);
+    Object.assign(record,{
+      serial_number:newSerial,department_ward:from,service_point:to,
+      operational_status:event.operational_status,content_status:event.content_status,
+      physical_condition:event.physical_condition,operator_initials:operator,
+      remaining_oxygen_volume_l:remVol,notes:event.notes,last_updated:now,
+      movement_started_date:dates.movement_started_date,
+      movement_returned_date:dates.movement_returned_date,
+      movement_history:nextHistory
+    });
+    if(!saveStore()){Object.assign(record,previous);render();return}
+    render();closeModal();return say('Movement for '+record.cylinder_id+' recorded.');
+  }
+
+  // Register or Edit Metadata Validation
+  const owner=otherValue('owner','ownerOther'),gasType=otherValue('gasType','gasTypeOther'),source=otherValue('source','sourceOther'),size=otherValue('size','sizeOther').trim();
+  const operator=val('operatorInitials').toUpperCase();
+  if(!val('province')||!val('district')||!val('facility')||!size||!operator){
+    return setModalError('Operator initials, province, district, facility, and cylinder size are required.');
+  }
+  if(!getProvinceCode(val('province')))return setModalError('Enter a recognised Papua New Guinea province.');
+  for(const[s,i]of OTHER_PAIRS)if($(s).value==='Other'&&!val(i))return setModalError('Complete all selected custom "Other" text fields.');
+  if(val('lastTest')&&val('nextTest')&&val('nextTest')<val('lastTest'))return setModalError('Next test due date cannot be before the last hydrostatic test.');
+
+  const target=editingId?records.find(r=>r.cylinder_id===editingId):null;
+  if(records.some(r=>r!==target&&norm(r.barcode_qr)===norm(barcode)))return setModalError('Another cylinder already uses this Barcode / QR value.');
+
+  const volInput=val('oxygenVolume'),volNum=Number(volInput);
+  if(volInput&&(!Number.isFinite(volNum)||volNum<=0))return setModalError('Full oxygen volume on receipt must be a positive number of litres.');
+
+  const normPressure=normalizePressure(val('pressure'));
+  if(normPressure!==''){
+    const pn=Number(normPressure);
+    if(!Number.isFinite(pn)||pn<0||(getStandardCapacity(size)>0&&pn>STANDARD_FULL_PRESSURE)){
+      return setModalError('Working pressure must be between 0 and 20,000 kPa.');
+    }
+  }
+  const finalVolume=volInput?volNum:(getStandardCapacity(size)||(target?target.oxygen_volume_l:''));
+  const now=new Date().toISOString();
+
+  if(mode==='edit'&&target){
+    const previous=JSON.parse(JSON.stringify(target)),prevEntry=currentEntryValues(target);
+    const amended={
+      barcode_qr:barcode,owner,gas_type:gasType,source,cylinder_size:size,
+      working_pressure:normPressure,oxygen_volume_l:finalVolume,
+      province:canonicalProvince(val('province')),district:val('district'),facility:val('facility'),
+      physical_condition:$('condition').value,manufacture_date:val('manufactureDate'),
+      last_hydrostatic_test:val('lastTest'),next_test_due:val('nextTest'),
+      notes:val('notes'),operator_initials:operator
+    };
+    const changes={};
+    Object.entries(AMENDMENT_FIELD_LABELS).forEach(([field,label])=>{
+      const before=field==='working_pressure'?normalizePressure(prevEntry[field]):(prevEntry[field]??'');
+      const after=amended[field]??'';
+      if(String(before)!==String(after))changes[label]={from:before,to:after};
+    });
+    const hasChanges=Object.keys(changes).length>0;
+    const nextHistory=[...(Array.isArray(target.movement_history)?target.movement_history:[])];
+    if(hasChanges){
+      nextHistory.push({
+        event_type:'Update',timestamp:now,from_location:'',to_location:'',
+        department_ward:target.department_ward,service_point:target.service_point,
+        operational_status:target.operational_status,content_status:target.content_status,
+        physical_condition:$('condition').value,operator_initials:operator,notes:val('notes'),changes
+      });
+    }
+    Object.assign(target,amended,{last_updated:now,movement_history:nextHistory});
+    if(!saveStore()){Object.assign(target,previous);render();return}
+    render();closeModal();
+    return say(hasChanges?('Cylinder '+target.cylinder_id+' updated; amendment added to history.'):('No metadata changes detected on '+target.cylinder_id+'.'));
+  }
+
+  // New Registration
+  const from=otherValue('department','departmentOther')||'Central Cylinder Store';
+  const to=otherValue('servicePoint','servicePointOther')||from;
+  updateGeneratedIdentifiers();
+  const cid=val('cylinderId');
+  if(!cid)return setModalError('Cylinder ID could not be generated. Check the Province field.');
+  if(records.some(r=>norm(r.cylinder_id)===norm(cid)))return setModalError('Generated Cylinder ID already exists.');
+
+  const isDirectIssue=isTrackingSerialIssue(from,to,$('operationalStatus').value);
+  if($('operationalStatus').value==='Issued'&&!isDirectIssue){
+    return setModalError('Direct Issue on registration must originate at a Central Store or Transit Point and end at a clinical unit.');
+  }
+  const serial=isDirectIssue?val('serial'):'';
+  if(isDirectIssue&&!serial)return setModalError('Tracking serial could not be generated. Verify Province, Facility, Destination, and Size.');
+
+  let initialRem='';
+  const cStatus=$('contentStatus').value,cg=contentStatusGroup(cStatus);
+  if(cg==='full'){
+    initialRem=finalVolume;
+  }else if(val('remainingOxygenVolume')!==''){
+    const rv=Number(val('remainingOxygenVolume'));
+    if(!Number.isFinite(rv)||rv<0)return setModalError('Remaining oxygen volume must be a non-negative number.');
+    if(typeof finalVolume==='number'&&rv>finalVolume)return setModalError('Remaining volume cannot exceed full volume on receipt.');
+    initialRem=rv;
+  }else if(isDirectIssue){
+    return setModalError('Enter the initial remaining oxygen volume (L) when registering a non-Full cylinder directly as Issued.');
+  }else if(cg==='empty'){
+    initialRem=0;
+  }
+
+  const mpReg=val('movementPressure');
+  const regEvent={
+    event_type:'Registration',timestamp:now,from_location:from,to_location:to,
+    operational_status:$('operationalStatus').value,
+    content_status:canonicalContentStatus(cStatus),
+    physical_condition:$('condition').value,
+    operator_initials:operator,
+    remaining_oxygen_volume_l:initialRem,
+    measured_pressure_kpa:mpReg!==''?Number(mpReg):(normPressure!==''?Number(normPressure):''),
+    tracking_cycle_id:isDirectIssue?(cid+'-'+now):'',
+    tracking_state:isDirectIssue?'Open':'Not Issued',
+    serial_number:serial,
+    notes:val('notes')
+  };
+  const history=[regEvent],dates=movementDatesFromHistory(history);
+  const newRecord={
+    cylinder_id:cid,barcode_qr:barcode,serial_number:serial,owner,gas_type:gasType,source,
+    cylinder_size:size,working_pressure:normPressure,oxygen_volume_l:finalVolume,
+    remaining_oxygen_volume_l:initialRem,province:canonicalProvince(val('province')),
+    district:val('district'),facility:val('facility'),department_ward:from,service_point:to,
+    content_status:regEvent.content_status,operational_status:$('operationalStatus').value,
+    physical_condition:$('condition').value,manufacture_date:val('manufactureDate'),
+    last_hydrostatic_test:val('lastTest'),next_test_due:val('nextTest'),valve_type:'',
+    notes:val('notes'),operator_initials:operator,date_scanned:now,last_updated:now,
+    movement_started_date:dates.movement_started_date,movement_returned_date:dates.movement_returned_date,
+    movement_history:history
+  };
+  records.push(newRecord);
+  if(!saveStore()){records=records.filter(r=>r!==newRecord);render();return}
+  render();closeModal();say('Cylinder '+cid+' registered.');
+};
+
+/* ---------- History Modal (PC Parity) ---------- */
+function openMovementHistory(id){
+  const record=records.find(r=>r.cylinder_id===id);
+  if(!record)return say('Cylinder record not found.');
+  const events=Array.isArray(record.movement_history)?record.movement_history:[];
+  $('movementHistoryTitle').textContent='Cylinder Entry History — '+record.cylinder_id;
+  $('movementHistorySub').textContent='Barcode: '+record.barcode_qr+' · '+record.facility;
+  const rev=events.map((ev,idx)=>({ev,idx})).reverse();
+  $('movementHistoryRows').innerHTML=rev.length?rev.map(({ev,idx})=>{
+    const eType=ev.event_type||(idx===0?'Registration':'Movement');
+    const isLatest=idx===events.length-1,isReg=norm(eType)==='registration';
+    const changes=(ev.changes&&typeof ev.changes==='object'&&!Array.isArray(ev.changes))?Object.entries(ev.changes):[];
+    const changesHtml=changes.length?'<ul class="change-list">'+changes.map(([f,d])=>`<li><span class="change-field">${safe(f)}:</span> ${safe((d&&d.from)||'—')} → ${safe((d&&d.to)||'—')}</li>`).join('')+'</ul>':'—';
+    const actHtml=isLatest?(isReg?'<span style="color:#94a3b8">Protected</span>':`<button type="button" class="btn small danger" data-del-ev="${idx}">Delete</button>`):'<span style="color:#cbd5e1">—</span>';
+    return`<tr>
+      <td class="mono tabular">${safe(formatDateTime(ev.timestamp))}</td>
+      <td style="font-weight:700">${safe(eType)}</td>
+      <td>${changesHtml}</td>
+      <td>${safe(ev.from_location)||'—'}</td>
+      <td>${safe(ev.to_location)||'—'}</td>
+      <td>${safe(ev.operational_status)} · ${safe(displayContentStatus(ev.content_status))}</td>
+      <td class="mono">${safe(ev.serial_number)||'—'}</td>
+      <td class="num mono tabular">${(ev.remaining_oxygen_volume_l!==undefined&&ev.remaining_oxygen_volume_l!=='')?formatNum(ev.remaining_oxygen_volume_l):'—'}</td>
+      <td class="num mono tabular">${(ev.measured_pressure_kpa!==undefined&&ev.measured_pressure_kpa!=='')?Number(ev.measured_pressure_kpa).toLocaleString():'—'}</td>
+      <td class="mono">${safe(ev.operator_initials)||'—'}</td>
+      <td style="white-space:normal;max-width:200px">${safe(ev.notes)||'—'}</td>
+      <td class="num">${actHtml}</td>
+    </tr>`;
+  }).join(''):'<tr><td colspan="12" style="padding:20px;text-align:center;color:#64748b">No movement history recorded.</td></tr>';
+
+  $('movementHistoryRows').querySelectorAll('[data-del-ev]').forEach(btn=>btn.onclick=()=>deleteLatestHistoryEvent(record.cylinder_id,Number(btn.dataset.delEv)));
+  $('movementHistoryModal').classList.add('open');
+}
+function deleteLatestHistoryEvent(cylinderId,eventIndex){
+  const target=records.find(r=>r.cylinder_id===cylinderId);
+  if(!target)return say('Cylinder record not found.');
+  const history=Array.isArray(target.movement_history)?target.movement_history:[];
+  if(eventIndex!==history.length-1)return say('Only the latest history entry can be deleted.');
+  const deleted=history[eventIndex],deletedType=deleted.event_type||(eventIndex===0?'Registration':'Movement');
+  if(norm(deletedType)==='registration')return say('Registration entries cannot be deleted.');
+  if(!confirm('Remove the most recent '+deletedType+' entry for '+cylinderId+'?'))return;
+  const previous=JSON.parse(JSON.stringify(target)),remainingHistory=history.slice(0,-1);
+  target.movement_history=remainingHistory;
+  if(norm(deletedType)==='update'&&deleted.changes&&typeof deleted.changes==='object'&&!Array.isArray(deleted.changes)){
+    Object.entries(AMENDMENT_FIELD_LABELS).forEach(([field,label])=>{
+      const diff=deleted.changes[label];
+      if(diff&&typeof diff==='object'&&Object.prototype.hasOwnProperty.call(diff,'from'))target[field]=diff.from;
+    });
+  }
+  const st=currentEntryValues(target),dates=movementDatesFromHistory(remainingHistory);
+  Object.assign(target,{
+    department_ward:st.department_ward,service_point:st.service_point,
+    content_status:st.content_status,operational_status:st.operational_status,
+    physical_condition:st.physical_condition,operator_initials:st.operator_initials,
+    serial_number:st.serial_number,notes:st.notes,
+    remaining_oxygen_volume_l:currentRemainingVolume(target),
+    last_updated:remainingHistory.length?(remainingHistory[remainingHistory.length-1].timestamp||target.date_scanned):target.date_scanned,
+    movement_started_date:dates.movement_started_date,movement_returned_date:dates.movement_returned_date
+  });
+  if(!saveStore()){Object.assign(target,previous);return}
+  render();openMovementHistory(cylinderId);say('Latest '+deletedType+' entry deleted for '+cylinderId+'.');
+}
+$('closeMovementHistory').onclick=()=>$('movementHistoryModal').classList.remove('open');
+$('movementHistoryModal').addEventListener('click',e=>{if(e.target===$('movementHistoryModal'))$('movementHistoryModal').classList.remove('open')});
+
+/* ---------- CSV Export / Unified Import / Email (PC Parity) ---------- */
+function csvEscape(value){
+  let text=String(value??'');
+  if(/^[=+\-@\t\r]/.test(text))text="'"+text;
+  return /[",\n\r]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text;
+}
+function stripFormulaPrefix(value){
+  return /^'[=+\-@\t\r]/.test(value)?value.slice(1):value;
+}
+function downloadFile(name,text,mime='text/plain;charset=utf-8',includeBom=true){
+  if(window.AndroidBridge&&typeof window.AndroidBridge.saveFile==='function'){
+    const content=(includeBom&&mime.startsWith('text/csv')&&!text.startsWith('\ufeff'))?'\ufeff'+text:text;
+    window.AndroidBridge.saveFile(name,content,mime);return;
+  }
+  const payload=includeBom?['\ufeff',text]:[text];
+  const blob=new Blob(payload,{type:mime}),url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download=name;link.style.display='none';document.body.appendChild(link);link.click();document.body.removeChild(link);
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+function buildCsv(rows){
+  const headers=[...CSV_HEADERS,'event_type','event_timestamp','from_location','to_location','remaining_oxygen_volume_l'];
+  const blankEventFields=new Set(['event_type','event_timestamp','from_location','to_location','remaining_oxygen_volume_l']);
+  const headLine=headers.map(h=>csvEscape(h==='working_pressure'?'working_pressure_kpa':h)).join(',');
+  const lines=rows.map(record=>headers.map(h=>{
+    if(h==='working_pressure')return csvEscape(normalizePressure(record.working_pressure));
+    if(h==='movement_history')return csvEscape(JSON.stringify(Array.isArray(record.movement_history)?record.movement_history:[]));
+    if(blankEventFields.has(h))return'';
+    return csvEscape(record[h]??'');
+  }).join(','));
+  return[headLine,...lines].join('\r\n');
+}
+function exportCSV(){
+  if(!records.length)return say('There are no cylinder records to export.');
+  downloadFile('oxygen_cylinder_register.csv',buildCsv(records),'text/csv;charset=utf-8');
+  say('Cylinder register exported as CSV.');
+}
+function encodeUtf8ToBase64Lines(text){
+  const bytes=new TextEncoder().encode(text);
+  let binary='',chunk=0x8000;
+  for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,i+chunk));
+  return btoa(binary).replace(/(.{76})/g,'$1\r\n');
+}
+function buildEmailDraftEml(csv,filename,count){
+  const safeName=filename.replace(/[\r\n"]/g,'')||'register.csv';
+  const boundary='----=_OxygenTracker_'+Date.now().toString(36);
+  const body='Please find the exported oxygen cylinder register attached ('+safeName+' - '+count+' '+(count===1?'cylinder':'cylinders')+').';
+  return['X-Unsent: 1','Subject: Oxygen Cylinder Register CSV','MIME-Version: 1.0',`Content-Type: multipart/mixed; boundary="${boundary}"`,'',`--${boundary}`,'Content-Type: text/plain; charset="UTF-8"','Content-Transfer-Encoding: 7bit','',body,'',`--${boundary}`,`Content-Type: text/csv; name="${safeName}"; charset="UTF-8"`,'Content-Transfer-Encoding: base64',`Content-Disposition: attachment; filename="${safeName}"`,'',encodeUtf8ToBase64Lines('\ufeff'+csv),`--${boundary}--`,''].join('\r\n');
+}
+async function emailCSV(){
+  if(!records.length)return say('There are no cylinder records to email.');
+  const filename='oxygen_cylinder_register.csv',csv=buildCsv(records),mime='text/csv;charset=utf-8';
+  if(window.AndroidBridge&&typeof window.AndroidBridge.shareFile==='function'){
+    window.AndroidBridge.shareFile(filename,'\ufeff'+csv,mime);return;
+  }
+  if(typeof File==='function'&&navigator.canShare&&navigator.share){
+    const file=new File(['\ufeff',csv],filename,{type:mime});
+    try{
+      if(navigator.canShare({files:[file]})){
+        await navigator.share({files:[file],title:'Oxygen Cylinder Register CSV',text:'Please find the exported cylinder register attached.'});
+        return say('CSV shared.');
+      }
+    }catch(err){if(err&&err.name==='AbortError')return say('Share canceled.')}
+  }
+  $('emailCsvDesc').textContent='Ready to export '+records.length+' cylinder record(s). Download an email-ready .eml draft with the CSV pre-attached, or download the CSV and open your email app:';
+  $('emailCsvModal').classList.add('open');
+}
+$('downloadEmlBtn').onclick=()=>{
+  if(!records.length)return $('emailCsvModal').classList.remove('open');
+  const eml=buildEmailDraftEml(buildCsv(records),'oxygen_cylinder_register.csv',records.length);
+  downloadFile('oxygen_cylinder_register.eml',eml,'message/rfc822;charset=utf-8',false);
+  $('emailCsvModal').classList.remove('open');
+  say('Pre-attached .eml draft downloaded.');
+};
+$('downloadCsvMailtoBtn').onclick=()=>{
+  if(!records.length)return $('emailCsvModal').classList.remove('open');
+  downloadFile('oxygen_cylinder_register.csv',buildCsv(records),'text/csv;charset=utf-8',true);
+  $('emailCsvModal').classList.remove('open');
+  say('CSV downloaded. Opening default email draft.');
+  window.location.href='mailto:?subject='+encodeURIComponent('Oxygen Cylinder Register CSV')+'&body='+encodeURIComponent('Please attach the downloaded oxygen_cylinder_register.csv file.');
+};
+$('closeEmailModal').onclick=()=>$('emailCsvModal').classList.remove('open');
+$('emailCsvModal').addEventListener('click',e=>{if(e.target===$('emailCsvModal'))$('emailCsvModal').classList.remove('open')});
+
+function parseCSV(t){
+  t=String(t).replace(/^\ufeff/,'');
+  const a=[];let r=[],c='',q=false;
+  for(let i=0;i<t.length;i++){
+    const x=t[i];
+    if(q){if(x==='"'&&t[i+1]==='"'){c+='"';i++}else if(x==='"')q=false;else c+=x}
+    else if(x==='"')q=true;
+    else if(x===','){r.push(c);c=''}
+    else if(x==='\n'){r.push(c);a.push(r);r=[];c=''}
+    else if(x!=='\r')c+=x;
+  }
+  r.push(c);if(r.some(Boolean))a.push(r);
+  return a.filter(row=>row.some(v=>v.trim()));
+}
+
+function parseStandardImport(matrix){
+  const rawHeaders=matrix[0].map(x=>x.trim().toLowerCase()),h=rawHeaders.map(x=>x==='working_pressure_kpa'?'working_pressure':x);
+  if(!['cylinder_id','barcode_qr','province','district','facility'].every(x=>h.includes(x)))throw Error('Missing required columns (cylinder_id, barcode_qr, province, district, facility).');
+  const groups=new Map(),barcodes=new Map();let bad=0,dup=0;
+  matrix.slice(1).forEach(cells=>{
+    const raw={};
+    h.forEach((name,i)=>{if(CSV_HEADERS.includes(name))raw[name]=stripFormulaPrefix(String(cells[i]??'').trim())});
+    if(!raw.cylinder_id||!raw.barcode_qr||!raw.province||!raw.district||!raw.facility){bad++;return}
+    const id=norm(raw.cylinder_id),barcode=norm(raw.barcode_qr);
+    let parsedVol='';
+    if(raw.oxygen_volume_l!==undefined&&raw.oxygen_volume_l!==''){
+      const n=Number(raw.oxygen_volume_l);
+      if(!Number.isFinite(n)||n<=0)throw Error('Invalid oxygen volume for cylinder '+raw.cylinder_id+'. Saved data was not changed.');
+      parsedVol=n;
+    }else parsedVol=getStandardCapacity(raw.cylinder_size||'')||'';
+    let parsedHist=[];
+    if(raw.movement_history){
+      try{parsedHist=JSON.parse(raw.movement_history)}catch{throw Error('Invalid movement history JSON for cylinder '+raw.cylinder_id+'.')}
+      if(!Array.isArray(parsedHist))throw Error('Invalid movement history for cylinder '+raw.cylinder_id+'.');
+    }
+    parsedHist.forEach(ev=>{
+      if(ev.remaining_oxygen_volume_l!==undefined&&ev.remaining_oxygen_volume_l!==''){
+        const n=Number(ev.remaining_oxygen_volume_l);if(!Number.isFinite(n)||n<0)throw Error('Invalid remaining volume in history for '+raw.cylinder_id);ev.remaining_oxygen_volume_l=n;
+      }
+      if(ev.measured_pressure_kpa!==undefined&&ev.measured_pressure_kpa!==''){
+        const p=Number(normalizePressure(ev.measured_pressure_kpa));if(!Number.isFinite(p)||p<0)throw Error('Invalid measured pressure in history for '+raw.cylinder_id);ev.measured_pressure_kpa=p;
+      }
+    });
+    const csvVal=name=>{const i=h.indexOf(name);return i<0?'':stripFormulaPrefix(String(cells[i]??'').trim())};
+    const evType=csvVal('event_type'),evTs=csvVal('event_timestamp'),fromLoc=csvVal('from_location'),toLoc=csvVal('to_location');
+    const tcId=csvVal('tracking_cycle_id'),tcState=csvVal('tracking_state'),mpRaw=csvVal('measured_pressure_kpa'),rvRaw=csvVal('remaining_oxygen_volume_l');
+    let mpVal='';if(mpRaw!==''){const n=Number(normalizePressure(mpRaw));if(!Number.isFinite(n)||n<0)throw Error('Invalid measured pressure for '+raw.cylinder_id);mpVal=n}
+    let rvVal='';if(rvRaw!==''){const n=Number(rvRaw);if(!Number.isFinite(n)||n<0)throw Error('Invalid remaining volume for '+raw.cylinder_id);rvVal=n}
+    const rowEvents=parsedHist.slice();
+    if(!rowEvents.length&&(evType||evTs||fromLoc||toLoc||raw.department_ward||raw.service_point)){
+      rowEvents.push({
+        event_type:evType||'Movement',timestamp:evTs||raw.last_updated||raw.date_scanned||new Date().toISOString(),
+        from_location:fromLoc||raw.department_ward||'',to_location:toLoc||raw.service_point||'',
+        operational_status:raw.operational_status||'Delivery',content_status:canonicalContentStatus(raw.content_status),
+        physical_condition:raw.physical_condition||'Serviceable',operator_initials:raw.operator_initials||'',
+        remaining_oxygen_volume_l:rvVal===''?undefined:rvVal,notes:raw.notes||'',
+        tracking_cycle_id:tcId,tracking_state:tcState,serial_number:raw.serial_number||'',
+        measured_pressure_kpa:mpVal===''?undefined:mpVal
+      });
+    }
+    const normP=normalizePressure(raw.working_pressure);
+    if(normP!==''&&(!Number.isFinite(Number(normP))||Number(normP)<0))throw Error('Invalid working pressure for '+raw.cylinder_id);
+    const dateScanned=raw.date_scanned||raw.last_updated||new Date().toISOString(),lastUpdated=raw.last_updated||dateScanned;
+    const rec=normalizeLoadedRecord({...raw,working_pressure:normP,oxygen_volume_l:parsedVol,date_scanned:dateScanned,last_updated:lastUpdated,movement_history:[]});
+    const rowDate=new Date(evTs||lastUpdated||dateScanned).getTime()||0;
+    const grp=groups.get(id),bOwner=barcodes.get(barcode);
+    if(grp){
+      if(grp.barcode!==barcode||bOwner!==id){dup++;return}
+      grp.events.push(...rowEvents);
+      if(rowDate>=grp.rowDate){grp.record=rec;grp.rowDate=rowDate}
+    }else if(bOwner&&bOwner!==id){dup++;return}
+    else{groups.set(id,{record:rec,barcode,events:rowEvents,rowDate});barcodes.set(barcode,id)}
+  });
+  if(bad)throw Error(bad+' invalid row(s) missing required fields.');
+  if(dup)throw Error(dup+' conflicting cylinder/barcode row(s) in CSV.');
+  const imported=[...groups.values()].map(g=>{
+    const uniq=new Map();
+    g.events.forEach(ev=>{
+      const k=JSON.stringify([ev.event_type,ev.timestamp,ev.from_location,ev.to_location,ev.operational_status,ev.content_status,ev.physical_condition,ev.operator_initials,ev.remaining_oxygen_volume_l,ev.notes,ev.tracking_cycle_id,ev.tracking_state,ev.serial_number,ev.measured_pressure_kpa]);
+      if(!uniq.has(k))uniq.set(k,ev);
+    });
+    const hist=[...uniq.values()].sort((a,b)=>new Date(a.timestamp||'').getTime()-new Date(b.timestamp||'').getTime()),r=g.record;
+    r.movement_history=hist;
+    if(hist.length){
+      const last=hist[hist.length-1],dates=movementDatesFromHistory(hist);
+      r.department_ward=last.from_location||r.department_ward;r.service_point=last.to_location||r.service_point;
+      r.operational_status=last.operational_status||r.operational_status;r.content_status=canonicalContentStatus(last.content_status||r.content_status);
+      r.physical_condition=last.physical_condition||r.physical_condition;r.operator_initials=last.operator_initials||r.operator_initials;
+      r.serial_number=last.serial_number??r.serial_number;
+      r.remaining_oxygen_volume_l=last.remaining_oxygen_volume_l===undefined?'':last.remaining_oxygen_volume_l;
+      r.notes=last.notes===undefined?r.notes:last.notes;r.last_updated=last.timestamp||r.last_updated;
+      r.movement_started_date=dates.movement_started_date;r.movement_returned_date=dates.movement_returned_date;
+    }else{
+      r.remaining_oxygen_volume_l=contentStatusGroup(r.content_status)==='full'?r.oxygen_volume_l:'';
+    }
+    return r;
+  });
+  if(!imported.length)throw Error('CSV contains no cylinder records.');
+  return imported;
+}
+
+function parseMergeImport(matrix,isEvents){
+  const headers=matrix[0].map(x=>x.trim().toLowerCase());
+  const rows=matrix.slice(1).map(cells=>Object.fromEntries(headers.map((h,i)=>[h,stripFormulaPrefix(String(cells[i]??'').trim())])));
+  const clone=JSON.parse(JSON.stringify(records));
+  let added=0,skipped=0;
+  if(isEvents){
+    for(const e of rows){
+      if(!e.cylinder_id||!e.timestamp||!e.from_location||!e.to_location)throw Error('Invalid event row: missing cylinder_id, timestamp, or locations.');
+      const rec=clone.find(x=>norm(x.cylinder_id)===norm(e.cylinder_id));
+      if(!rec)throw Error('Import cylinder assets before events: '+e.cylinder_id);
+      const hist=Array.isArray(rec.movement_history)?rec.movement_history:[];
+      const txId=e.transaction_id||[e.cylinder_id,e.timestamp,e.from_location,e.to_location,e.event_type].join('|');
+      if(hist.some(h=>h.transaction_id===txId)){skipped++;continue}
+      const vRaw=String(e.remaining_oxygen_volume_l??'').trim(),pRaw=normalizePressure(e.measured_pressure_kpa??'');
+      const vNum=Number(vRaw),pNum=Number(pRaw);
+      if(vRaw===''||pRaw===''||!Number.isFinite(vNum)||vNum<0||!Number.isFinite(pNum)||pNum<0)throw Error('Missing or invalid reading for '+e.cylinder_id);
+      hist.push({
+        event_type:e.event_type||'Movement',timestamp:e.timestamp,from_location:e.from_location,to_location:e.to_location,
+        operational_status:e.operational_status||rec.operational_status,content_status:canonicalContentStatus(e.content_status||rec.content_status),
+        physical_condition:e.physical_condition||rec.physical_condition,operator_initials:(e.operator_initials||'').toUpperCase(),
+        remaining_oxygen_volume_l:vNum,measured_pressure_kpa:pNum,tracking_cycle_id:e.tracking_cycle_id||'',
+        tracking_state:e.tracking_state||'',serial_number:e.serial_number||rec.serial_number,transaction_id:txId,notes:e.notes||''
+      });
+      hist.sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp));
+      rec.movement_history=hist;
+      const last=hist[hist.length-1],dates=movementDatesFromHistory(hist);
+      Object.assign(rec,{
+        department_ward:last.from_location,service_point:last.to_location,content_status:last.content_status,
+        operational_status:last.operational_status,physical_condition:last.physical_condition,
+        operator_initials:last.operator_initials||rec.operator_initials,serial_number:last.serial_number??rec.serial_number,
+        remaining_oxygen_volume_l:last.remaining_oxygen_volume_l??'',last_updated:last.timestamp,
+        movement_started_date:dates.movement_started_date,movement_returned_date:dates.movement_returned_date
+      });
+      added++;
+    }
+  }else{
+    for(const a of rows){
+      if(!a.cylinder_id||!a.barcode_qr||!a.facility)throw Error('Asset row missing cylinder_id, barcode_qr, or facility.');
+      if(a.province&&!getProvinceCode(a.province))throw Error('Unrecognised PNG province on asset '+a.cylinder_id+': '+a.province);
+      const prior=clone.find(r=>norm(r.cylinder_id)===norm(a.cylinder_id));
+      if(prior){if(norm(prior.barcode_qr)!==norm(a.barcode_qr))throw Error('Barcode conflict on '+a.cylinder_id);skipped++;continue}
+      if(clone.some(r=>norm(r.barcode_qr)===norm(a.barcode_qr)))throw Error('Duplicate barcode on '+a.barcode_qr);
+      const szKey=String(a.cylinder_size||'').trim().toUpperCase();
+      const cap=Number(a.reference_volume_l||a.oxygen_volume_l||STANDARD_CYLINDERS[szKey]||0);
+      const pStr=normalizePressure(a.working_pressure_kpa||a.working_pressure||'0'),pNum=Number(pStr);
+      if(!Number.isFinite(cap)||cap<=0||!Number.isFinite(pNum)||pNum<0)throw Error('Invalid capacity or working pressure on '+a.cylinder_id);
+      clone.push(normalizeLoadedRecord({...a,province:canonicalProvince(a.province||''),working_pressure:String(pNum),oxygen_volume_l:cap,remaining_oxygen_volume_l:(a.remaining_oxygen_volume_l!==undefined&&a.remaining_oxygen_volume_l!=='')?Number(a.remaining_oxygen_volume_l):'',movement_history:[],date_scanned:a.date_scanned||a.last_updated||new Date().toISOString()}));
+      added++;
+    }
+  }
+  return{records:clone,kind:isEvents?'events':'assets',added,skipped};
+}
+
+function importCSV(f){
+  const rd=new FileReader();
+  rd.onload=()=>{
+    try{
+      const matrix=parseCSV(rd.result);
+      if(!matrix.length)throw Error('CSV file is empty.');
+      const headers=matrix[0].map(x=>x.trim().toLowerCase());
+      const isEvents=headers.includes('transaction_id')&&headers.includes('from_location');
+      if(isEvents){
+        const res=parseMergeImport(matrix,true),prev=records;
+        records=res.records;
+        if(!saveStore()){records=prev;return}
+        currentPage=1;if(dashboardHidden)setDashboardHidden(false);else render();
+        return say(`Import complete: ${res.added} new events added, ${res.skipped} duplicate(s) skipped.`);
+      }
+      const hasStdReq=['cylinder_id','barcode_qr','province','district','facility'].every(c=>headers.includes(c));
+      const isStd=hasStdReq&&!headers.includes('reference_volume_l')&&(headers.includes('movement_history')||headers.includes('event_type')||headers.includes('movement_started_date')||headers.includes('hydrostatic_test_date'));
+      if(isStd){
+        const imported=parseStandardImport(matrix);
+        if(records.length&&!confirm(`Replace all ${records.length} saved cylinder records and movement history with ${imported.length} record(s) from this CSV?`))return say('Import cancelled; saved data was not changed.');
+        const prev=records;records=imported;
+        if(!saveStore()){records=prev;render();throw Error('Imported data could not be saved.')}
+        if(dashboardHidden)setDashboardHidden(false);else resetDashboardView();
+        return say(`Import complete: ${imported.length} record(s) loaded.`);
+      }
+      if(headers.includes('cylinder_id')){
+        const res=parseMergeImport(matrix,false),prev=records;
+        records=res.records;
+        if(!saveStore()){records=prev;return}
+        currentPage=1;if(dashboardHidden)setDashboardHidden(false);else render();
+        return say(`Import complete: ${res.added} new assets added, ${res.skipped} duplicate(s) skipped.`);
+      }
+      throw Error('Unrecognised CSV format.');
+    }catch(e){say('Import failed: '+(e&&e.message?e.message:'Unable to parse CSV.'))}
+    finally{$('csvFile').value=''}
+  };
+  rd.readAsText(f);
+}
+
+/* ---------- Dashboard Reset & Wiring ---------- */
+function resetDashboardView(){
+  ['csvFile','globalSearch'].forEach(id=>{if($(id))$(id).value=''});
+  currentPage=1;render();
+}
+function setDashboardHidden(hidden){
+  dashboardHidden=hidden;
+  try{localStorage.setItem(DASHBOARD_HIDDEN_KEY,String(hidden))}catch{}
+  resetDashboardView();
+  say(hidden?'Dashboard blanked. Your saved records are retained.':'Saved records are showing on the dashboard.');
+}
+
+$('csvFile').onchange=e=>{if(e.target.files[0])importCSV(e.target.files[0])};
+$('sideImport').onclick=()=>$('csvFile').click();
+$('sideExport').onclick=exportCSV;
+$('sideEmailCsv').onclick=emailCSV;
+$('sideBlankDashboard').onclick=()=>setDashboardHidden(true);
+$('sideShowRecords').onclick=()=>setDashboardHidden(false);
+$('globalSearch').addEventListener('input',()=>{currentPage=1;render()});
+
+window.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){
+    if(modal.classList.contains('open'))closeModal();
+    $('movementHistoryModal').classList.remove('open');
+    $('emailCsvModal').classList.remove('open');
+  }
+});
+window.addEventListener('storage',e=>{
+  if(e.key===STORE_KEY||e.key===DASHBOARD_HIDDEN_KEY){loadStore();render()}
+});
+
+// Mobile menu drawer toggle
+(() => {
+  const side=$('sideNav'),toggle=$('menuToggleBtn');
+  if(!side||!toggle)return;
+  const closeMenu=()=>{side.classList.remove('mobile-open');toggle.setAttribute('aria-expanded','false')};
+  toggle.addEventListener('click',()=>{const open=side.classList.toggle('mobile-open');toggle.setAttribute('aria-expanded',String(open))});
+  side.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('button'))closeMenu()});
+})();
+
+// Unified banner cutout emboss (protects US flag stars/stripes)
+(() => {
+  const img=$('partnerBannerImg');
+  if(!img)return;
+  const applyEmboss=()=>{
+    try{
+      const w=img.naturalWidth,h=img.naturalHeight;
+      if(!w||!h)return;
+      const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+      const ctx=cv.getContext('2d',{willReadFrequently:true});if(!ctx)return;
+      ctx.drawImage(img,0,0);
+      const data=ctx.getImageData(0,0,w,h),px=data.data;
+      let fx1=w,fy1=h,fx2=-1,fy2=-1;
+      for(let y=0;y<h;y++)for(let x=Math.floor(w*.16);x<Math.ceil(w*.45);x++){
+        const i=(y*w+x)*4,r=px[i],g=px[i+1],b=px[i+2];
+        if((r-g>55&&r-b>55&&r>120)||(b-r>40&&b-g>20&&b>80)){if(x<fx1)fx1=x;if(y<fy1)fy1=y;if(x>fx2)fx2=x;if(y>fy2)fy2=y}
+      }
+      const fb=(fx2>fx1&&fy2>fy1)?{x1:Math.max(0,fx1-1),y1:Math.max(0,fy1-1),x2:Math.min(w-1,fx2+1),y2:Math.min(h-1,fy2+1)}:null;
+      const inFlag=(x,y)=>fb!==null&&x>=fb.x1&&x<=fb.x2&&y>=fb.y1&&y<=fb.y2;
+      const isBg=(x,y)=>{if(inFlag(x,y))return false;const i=(y*w+x)*4,mn=Math.min(px[i],px[i+1],px[i+2]),mx=Math.max(px[i],px[i+1],px[i+2]);return mn>226&&mx-mn<20};
+      const vis=new Uint8Array(w*h),q=new Int32Array(w*h);let head=0,tail=0;
+      const push=(x,y)=>{const p=y*w+x;if(!vis[p]&&isBg(x,y)){vis[p]=1;q[tail++]=p}};
+      for(let x=0;x<w;x++){push(x,0);push(x,h-1)}for(let y=0;y<h;y++){push(0,y);push(w-1,y)}
+      while(head<tail){const p=q[head++],x=p%w,y=(p-x)/w;if(x>0)push(x-1,y);if(x<w-1)push(x+1,y);if(y>0)push(x,y-1);if(y<h-1)push(x,y+1)}
+      for(let p=0;p<w*h;p++)if(vis[p])px[p*4+3]=0;
+      ctx.putImageData(data,0,0);
+      img.onload=null;img.src=cv.toDataURL('image/png');img.classList.add('embossed');
+    }catch{}
+  };
+  if(img.complete&&img.naturalWidth)applyEmboss();
+  else img.addEventListener('load',applyEmboss,{once:true});
+})();
+
+loadStore();
+render();
+})();
+</script>
+</body>
+</html>
