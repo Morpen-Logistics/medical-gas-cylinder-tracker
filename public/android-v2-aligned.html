@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Medical Gas Cylinder Tracker</title>
+<meta name="description" content="Offline-ready medical oxygen cylinder scanner and movement tracker synced to the national cloud register.">
+<meta name="theme-color" content="#0b3046">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="O2 Tracker">
+<link rel="manifest" href="/android-manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="/android-icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
 :root{
   --nav:#0b3046;
@@ -767,6 +776,7 @@ button,input,select,textarea{font:inherit}
     <input id="globalSearch" type="search" placeholder="Search cylinder ID, barcode, serial, facility, or location...">
   </div>
   <div class="top-account" id="topAccount" style="display:none">
+    <button type="button" class="top-signout" id="topInstallAppBtn" style="display:none;background:#087fae;border-color:#38bdf8">Install App</button>
     <span class="top-account-label" id="topAccountLabel"></span>
     <button type="button" class="top-signout" id="topSignOutBtn">Sign Out</button>
   </div>
@@ -785,8 +795,12 @@ button,input,select,textarea{font:inherit}
     </p>
     <div class="alert-err" id="authErrorBox" style="display:none"></div>
     <button type="button" class="btn primary" id="googleSignInBtn" style="width:100%;padding:11px 16px;font-size:14px">Sign in with Google</button>
+    <button type="button" class="btn" id="authInstallAppBtn" style="display:none;width:100%;margin-top:8px;padding:10px 16px;font-size:13px">Install App on Android</button>
+    <div class="notice" id="authInstallGuide" style="display:none;margin-top:10px;text-align:left;font-size:12px">
+      <strong>To install on Android:</strong> If you opened this link from WhatsApp, tap <strong>&#8942;</strong> (top right) &rarr; <strong>Open in Chrome</strong> first, then tap <strong>&#8942; &rarr; Install app</strong> (or <strong>Add to Home screen</strong>).
+    </div>
     <p class="auth-sub" id="authWebViewHint" style="margin:12px 0 0;font-size:12px">
-      If Google Sign-In is blocked inside an embedded APK WebView, open the app URL in Chrome and tap Install App so your hospital session stays cached offline.
+      If Google Sign-In is blocked inside an in-app browser, tap &#8942; &rarr; Open in Chrome and install the app so your hospital session stays cached offline.
     </p>
   </div>
 
@@ -3161,11 +3175,20 @@ async function initFirebaseCloud(){
       import('https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js')
     ]);
     const app=appMod.initializeApp(FIREBASE_CONFIG);
-    const db=fsMod.initializeFirestore(
-      app,
-      {localCache:fsMod.persistentLocalCache({tabManager:fsMod.persistentMultipleTabManager()})},
-      FIREBASE_CONFIG.firestoreDatabaseId
-    );
+    let db;
+    try{
+      db=fsMod.initializeFirestore(
+        app,
+        {localCache:fsMod.persistentLocalCache({tabManager:fsMod.persistentSingleTabManager({forceOwnership:true})})},
+        FIREBASE_CONFIG.firestoreDatabaseId
+      );
+    }catch{
+      db=fsMod.initializeFirestore(
+        app,
+        {localCache:fsMod.memoryLocalCache()},
+        FIREBASE_CONFIG.firestoreDatabaseId
+      );
+    }
     const auth=authMod.getAuth(app);
     const googleProvider=new authMod.GoogleAuthProvider();
     googleProvider.setCustomParameters({prompt:'select_account'});
@@ -3322,8 +3345,50 @@ window.addEventListener('online',()=>{
   }
 });
 
+let deferredInstallPrompt=null;
+function syncInstallButtons(){
+  const standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+  if($('topInstallAppBtn'))$('topInstallAppBtn').style.display=(!standalone&&!!deferredInstallPrompt)?'inline-flex':'none';
+  if($('authInstallAppBtn'))$('authInstallAppBtn').style.display=!standalone?'inline-flex':'none';
+  if($('authInstallGuide')&&standalone)$('authInstallGuide').style.display='none';
+}
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();
+  deferredInstallPrompt=e;
+  if($('authInstallGuide'))$('authInstallGuide').style.display='none';
+  syncInstallButtons();
+});
+window.addEventListener('appinstalled',()=>{
+  deferredInstallPrompt=null;
+  if($('authInstallGuide'))$('authInstallGuide').style.display='none';
+  syncInstallButtons();
+  say('App installed on device.');
+});
+async function triggerPwaInstall(){
+  if(!deferredInstallPrompt){
+    if($('authInstallGuide')){
+      $('authInstallGuide').style.display='block';
+      $('authInstallGuide').scrollIntoView({behavior:'smooth',block:'nearest'});
+    }
+    return;
+  }
+  await deferredInstallPrompt.prompt();
+  const choice=await deferredInstallPrompt.userChoice;
+  if(choice&&choice.outcome==='accepted')deferredInstallPrompt=null;
+  syncInstallButtons();
+}
+if($('topInstallAppBtn'))$('topInstallAppBtn').onclick=triggerPwaInstall;
+if($('authInstallAppBtn'))$('authInstallAppBtn').onclick=triggerPwaInstall;
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('/android-sw.js',{scope:'/'}).catch(()=>{});
+  });
+}
+
 loadLegacyLocal();
 renderAuthState();
+syncInstallButtons();
 void initFirebaseCloud();
 })();
 </script>
