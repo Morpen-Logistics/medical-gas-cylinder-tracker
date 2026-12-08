@@ -751,7 +751,7 @@ export default function App() {
     : '';
 
   return (
-    <div id="top" className="min-h-screen bg-[#f4f7f9] text-slate-900">
+    <div id="top" className="flex min-h-screen flex-col bg-[#f4f7f9] text-slate-900">
       <PartnerHeader />
       <TopBar
         showNav={canAccessApp}
