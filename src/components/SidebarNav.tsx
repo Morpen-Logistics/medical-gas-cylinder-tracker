@@ -5,7 +5,6 @@ import {
   History,
   Mail,
   Printer,
-  QrCode,
   Trash2,
   Upload,
   X,
@@ -16,7 +15,6 @@ interface SidebarNavProps {
   canWrite: boolean;
   mobileOpen: boolean;
   onCloseMobile: () => void;
-  onOpenRegister: () => void;
   onDownloadTemplate: () => void;
   onTriggerImportCsv: () => void;
   onExportCsv: () => void;
@@ -29,7 +27,6 @@ interface SidebarNavProps {
 function SidebarContent({
   recordCount,
   canWrite,
-  onOpenRegister,
   onDownloadTemplate,
   onTriggerImportCsv,
   onExportCsv,
@@ -52,22 +49,6 @@ function SidebarContent({
   return (
     <div className="flex h-full flex-col justify-between gap-6 p-4">
       <div className="space-y-6">
-        {canWrite && (
-          <div>
-            <p className="px-3 pb-1.5 text-xs font-semibold tracking-wide text-slate-500">
-              Operations
-            </p>
-            <button
-              type="button"
-              onClick={wrap(onOpenRegister)}
-              className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg bg-[#e8f5fa] px-3 py-2.5 text-left text-sm font-semibold text-[#087fae] transition-colors hover:bg-[#d8eff7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087fae]"
-            >
-              <QrCode className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Scan / Register</span>
-            </button>
-          </div>
-        )}
-
         <div>
           <p className="px-3 pb-1.5 text-xs font-semibold tracking-wide text-slate-500">
             Data Management

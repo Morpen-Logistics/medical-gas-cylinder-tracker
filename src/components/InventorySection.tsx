@@ -8,7 +8,6 @@ interface InventorySectionProps {
   filters: FilterState;
   totalRecordCount: number;
   canWrite: boolean;
-  onOpenRegister: () => void;
 }
 
 export function InventorySection({
@@ -16,7 +15,6 @@ export function InventorySection({
   filters,
   totalRecordCount,
   canWrite,
-  onOpenRegister,
 }: InventorySectionProps) {
   const needsCustomSize =
     filters.cylinderSize === 'Other' && !filters.cylinderSizeOther.trim();
@@ -159,15 +157,6 @@ export function InventorySection({
               ? 'Scan or register a cylinder, or import a CSV dataset to populate facility inventory charts.'
               : 'No cylinder records are available for this hospital yet.'}
           </p>
-          {canWrite && (
-            <button
-              type="button"
-              onClick={onOpenRegister}
-              className="mt-4 cursor-pointer rounded-lg bg-[#087fae] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#066990]"
-            >
-              Register First Cylinder
-            </button>
-          )}
         </div>
       ) : needsCustomSize ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-6 text-center text-sm text-amber-800">

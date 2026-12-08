@@ -371,11 +371,6 @@ export default function App() {
     notify('Dashboard filters reset. Saved records are unchanged.');
   }, [notify]);
 
-  const handleOpenRegister = useCallback(() => {
-    if (!isAdmin) return;
-    setFormModal({ open: true, mode: 'register', cylinderId: null });
-  }, [isAdmin]);
-
   const handleOpenMove = useCallback((cylinderId: string) => {
     if (!isAdmin) return;
     setFormModal({ open: true, mode: 'move', cylinderId });
@@ -792,7 +787,6 @@ export default function App() {
               canWrite={isAdmin}
               mobileOpen={mobileMenuOpen}
               onCloseMobile={() => setMobileMenuOpen(false)}
-              onOpenRegister={handleOpenRegister}
               onDownloadTemplate={handleDownloadTemplate}
               onTriggerImportCsv={() => csvInputRef.current?.click()}
               onExportCsv={handleExportCsv}
@@ -876,7 +870,6 @@ export default function App() {
                 filters={filters}
                 totalRecordCount={records.length}
                 canWrite={isAdmin}
-                onOpenRegister={handleOpenRegister}
               />
 
               <UtilisationSection records={records} filters={filters} />
