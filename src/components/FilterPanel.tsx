@@ -58,10 +58,22 @@ export function FilterPanel({
   return (
     <section
       id="filters"
-      aria-label="Dashboard filters"
-      className="no-print rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4"
+      aria-labelledby="filters-heading"
+      className="no-print scroll-mt-20 rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4"
     >
       <div className="mb-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <a
+          href="#filters"
+          className="group inline-flex shrink-0 items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087fae]"
+        >
+          <h2
+            id="filters-heading"
+            className="font-display text-base font-bold text-[#0b3046] group-hover:text-[#087fae]"
+          >
+            Filters
+          </h2>
+        </a>
+
         <div className="relative flex-1 sm:max-w-md">
           <label htmlFor="globalSearch" className="sr-only">
             Search cylinder ID, barcode, serial number, facility, or location

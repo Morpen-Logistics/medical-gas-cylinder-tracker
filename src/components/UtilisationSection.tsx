@@ -33,16 +33,24 @@ export function UtilisationSection({
     <section
       id="utilisation"
       aria-labelledby="utilisation-heading"
-      className="print-page-break rounded-xl border border-slate-200 bg-white p-4"
+      className="print-page-break scroll-mt-20 rounded-xl border border-slate-200 bg-white p-4"
     >
       <div className="mb-3 flex flex-col gap-1 border-b border-slate-100 pb-2.5 sm:flex-row sm:items-baseline sm:justify-between">
         <div>
-          <h2
-            id="utilisation-heading"
-            className="font-display text-base font-bold text-[#0b3046]"
+          <a
+            href="#utilisation"
+            className="group inline-flex rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087fae]"
           >
+            <h2
+              id="utilisation-heading"
+              className="font-display text-base font-bold text-[#0b3046] group-hover:text-[#087fae]"
+            >
+              Utilisation
+            </h2>
+          </a>
+          <p className="mt-0.5 text-xs font-medium text-slate-600">
             Movement and Oxygen Utilisation
-          </h2>
+          </p>
           <p className="mt-0.5 text-xs text-slate-500">
             Completed cylinder returns: {formatPeriodLabel(filters)}
           </p>

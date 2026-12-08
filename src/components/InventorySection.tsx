@@ -121,16 +121,24 @@ export function InventorySection({
     <section
       id="inventory"
       aria-labelledby="inventory-heading"
-      className="print-avoid-break rounded-xl border border-slate-200 bg-white p-4"
+      className="print-avoid-break scroll-mt-20 rounded-xl border border-slate-200 bg-white p-4"
     >
       <div className="mb-3 flex flex-col gap-1 border-b border-slate-100 pb-2.5 sm:flex-row sm:items-baseline sm:justify-between">
         <div>
-          <h2
-            id="inventory-heading"
-            className="font-display text-base font-bold text-[#0b3046]"
+          <a
+            href="#inventory"
+            className="group inline-flex rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087fae]"
           >
+            <h2
+              id="inventory-heading"
+              className="font-display text-base font-bold text-[#0b3046] group-hover:text-[#087fae]"
+            >
+              Inventory
+            </h2>
+          </a>
+          <p className="mt-0.5 text-xs font-medium text-slate-600">
             Internal Facility Inventory
-          </h2>
+          </p>
           <p className="mt-0.5 text-xs text-slate-500">
             {scopeParts.join(' · ')}
           </p>
