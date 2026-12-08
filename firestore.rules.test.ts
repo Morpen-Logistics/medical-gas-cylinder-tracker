@@ -23,10 +23,17 @@ for (const fn of ['isValidAdminUser', 'isValidHospital', 'isValidUserProfile', '
   assert.match(rules, new RegExp(`function ${fn}\\(`));
 }
 
-// 5. Hospital isolation enforced on cylinders list & writes
+// 5. Hospital isolation enforced on cylinder reads; only National Admin writes directly
 assert.match(rules, /resource\.data\.hospitalId\s*==\s*userHospitalId\(\)/);
-assert.match(rules, /incoming\(\)\.hospitalId\s*==\s*userHospitalId\(\)/);
 assert.match(rules, /hospitalIsActive\(/);
+const cylinderRules = rules.split('match /cylinders/{cylinderDocId}')[1];
+assert.ok(cylinderRules, 'Cylinder rules block must exist.');
+const cylinderWriteRules = cylinderRules.slice(cylinderRules.indexOf('allow create:'));
+assert.match(cylinderWriteRules, /allow create:[\s\S]*?isAdmin\(\);/);
+assert.match(cylinderWriteRules, /allow update:[\s\S]*?isAdmin\(\);/);
+assert.match(cylinderWriteRules, /allow delete:[\s\S]*?isAdmin\(\);/);
+assert.doesNotMatch(cylinderWriteRules, /isApprovedHospitalUser\(\)/);
+assert.match(rules, /userProfile\(\)\.accountType\s+in\s+\['hospital_mobile_writer', 'hospital_pc_viewer'\]/);
 
 // 6. PII isolation on users and access_requests
 assert.match(rules, /match \/users\/\{userId\}[\s\S]*?allow list:\s*if isAdmin\(\);/);

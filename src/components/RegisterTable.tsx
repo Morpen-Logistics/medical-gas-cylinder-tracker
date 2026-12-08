@@ -21,6 +21,7 @@ interface RegisterTableProps {
   onEdit: (cylinderId: string) => void;
   onHistory: (cylinderId: string) => void;
   onDelete: (record: CylinderRecord) => void;
+  canWrite: boolean;
 }
 
 function contentColorClass(status: string): string {
@@ -64,6 +65,7 @@ export function RegisterTable({
   onEdit,
   onHistory,
   onDelete,
+  canWrite,
 }: RegisterTableProps) {
   const total = entries.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -247,7 +249,7 @@ export function RegisterTable({
                       </td>
                       <td className="px-2.5 py-2.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-1.5">
-                          {row._isLatestEntry && (
+                          {canWrite && row._isLatestEntry && (
                             <button
                               type="button"
                               onClick={() => onMove(row.cylinder_id)}
@@ -267,7 +269,7 @@ export function RegisterTable({
                               History ({(row.movement_history || []).length})
                             </span>
                           </button>
-                          {row._isLatestEntry && (
+                          {canWrite && row._isLatestEntry && (
                             <>
                               <button
                                 type="button"

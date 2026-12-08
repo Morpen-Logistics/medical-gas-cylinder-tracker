@@ -80,11 +80,34 @@ export interface HospitalDoc {
   createdBy: string;
 }
 
+export interface HospitalAccountDoc {
+  hospitalId: string;
+  hospitalName: string;
+  androidEmail: string;
+  pcEmail: string;
+  androidActive: boolean;
+  pcActive: boolean;
+}
+
+export interface IssuedHospitalCredential {
+  email: string;
+  temporaryPassword: string;
+}
+
+export interface IssuedHospitalCredentials {
+  hospitalName: string;
+  credentials: {
+    android: IssuedHospitalCredential;
+    pc: IssuedHospitalCredential;
+  };
+}
+
 export interface UserProfileDoc {
   uid: string;
   email: string;
   displayName: string;
   role: 'hospital_user' | 'national_admin';
+  accountType?: 'hospital_mobile_writer' | 'hospital_pc_viewer';
   hospitalId: string;
   hospitalName: string;
   province: string;
@@ -755,4 +778,74 @@ export async function removeUserProfile(uid: string): Promise<void> {
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
+}
+
+async function callHospitalAccountApi<T>(
+  method: 'GET' | 'POST',
+  body?: Record<string, string>
+): Promise<T> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error('Sign in as the National Administrator first.');
+
+  const response = await fetch('/api/admin/hospital-accounts', {
+    method,
+    headers: {
+      Authorization: `Bearer ${await currentUser.getIdToken()}`,
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const result = (await response.json().catch(() => ({}))) as {
+    error?: string;
+    accounts?: HospitalAccountDoc[];
+    email?: string;
+    hospitalId?: string;
+    hospitalName?: string;
+    temporaryPassword?: string;
+    accountType?: 'hospital_mobile_writer' | 'hospital_pc_viewer';
+    credentials?: {
+      android: IssuedHospitalCredential;
+      pc: IssuedHospitalCredential;
+    };
+  };
+  if (!response.ok) {
+    throw new Error(result.error || 'The secure hospital account service is unavailable.');
+  }
+  return result as T;
+}
+
+export async function fetchHospitalAccounts(): Promise<HospitalAccountDoc[]> {
+  const result = await callHospitalAccountApi<{ accounts: HospitalAccountDoc[] }>('GET');
+  return result.accounts;
+}
+
+export async function provisionHospitalAccount(
+  hospitalId: string,
+  androidEmail: string,
+  pcEmail: string
+): Promise<IssuedHospitalCredentials> {
+  return callHospitalAccountApi('POST', {
+    operation: 'create',
+    hospitalId,
+    androidEmail,
+    pcEmail,
+  });
+}
+
+export async function resetHospitalAccountPassword(
+  hospitalId: string,
+  accountType: 'hospital_mobile_writer' | 'hospital_pc_viewer'
+): Promise<IssuedHospitalCredential & { hospitalName: string }> {
+  return callHospitalAccountApi('POST', {
+    operation: 'reset-password',
+    hospitalId,
+    accountType,
+  });
+}
+
+export async function deleteHospitalAccount(hospitalId: string): Promise<void> {
+  await callHospitalAccountApi('POST', {
+    operation: 'delete',
+    hospitalId,
+  });
 }

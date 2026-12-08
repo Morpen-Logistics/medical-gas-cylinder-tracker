@@ -11,12 +11,14 @@ interface HistoryModalProps {
   record: CylinderRecord | null;
   onClose: () => void;
   onDeleteLatestEvent: (cylinderId: string, eventIndex: number) => void;
+  canDelete: boolean;
 }
 
 export function HistoryModal({
   record,
   onClose,
   onDeleteLatestEvent,
+  canDelete,
 }: HistoryModalProps) {
   useEffect(() => {
     if (!record) return;
@@ -71,8 +73,16 @@ export function HistoryModal({
         </div>
 
         <div className="overflow-y-auto p-5">
-          <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
-            Only the latest non-registration history entry can be deleted to preserve chain-of-custody integrity.
+          <div
+            className={`mb-4 rounded-lg border px-3.5 py-2.5 text-xs ${
+              canDelete
+                ? 'border-amber-200 bg-amber-50 text-amber-900'
+                : 'border-slate-200 bg-slate-50 text-slate-600'
+            }`}
+          >
+            {canDelete
+              ? 'Only the latest non-registration history entry can be deleted to preserve chain-of-custody integrity.'
+              : 'View-only access: movement history cannot be changed from the PC app.'}
           </div>
 
           <div className="overflow-x-auto">
@@ -177,7 +187,7 @@ export function HistoryModal({
                           {event.notes || '—'}
                         </td>
                         <td className="px-2.5 py-2.5 text-right whitespace-nowrap">
-                          {isLatest ? (
+                          {canDelete && isLatest ? (
                             isReg ? (
                               <span className="text-slate-400">Protected</span>
                             ) : (

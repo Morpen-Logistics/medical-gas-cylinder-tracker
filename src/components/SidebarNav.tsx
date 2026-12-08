@@ -13,6 +13,7 @@ import {
 
 interface SidebarNavProps {
   recordCount: number;
+  canWrite: boolean;
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onOpenRegister: () => void;
@@ -27,6 +28,7 @@ interface SidebarNavProps {
 
 function SidebarContent({
   recordCount,
+  canWrite,
   onOpenRegister,
   onDownloadTemplate,
   onTriggerImportCsv,
@@ -50,33 +52,39 @@ function SidebarContent({
   return (
     <div className="flex h-full flex-col justify-between gap-6 p-4">
       <div className="space-y-6">
-        <div>
-          <p className="px-3 pb-1.5 text-xs font-semibold tracking-wide text-slate-500">
-            Operations
-          </p>
-          <button
-            type="button"
-            onClick={wrap(onOpenRegister)}
-            className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg bg-[#e8f5fa] px-3 py-2.5 text-left text-sm font-semibold text-[#087fae] transition-colors hover:bg-[#d8eff7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087fae]"
-          >
-            <QrCode className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Scan / Register</span>
-          </button>
-        </div>
+        {canWrite && (
+          <div>
+            <p className="px-3 pb-1.5 text-xs font-semibold tracking-wide text-slate-500">
+              Operations
+            </p>
+            <button
+              type="button"
+              onClick={wrap(onOpenRegister)}
+              className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg bg-[#e8f5fa] px-3 py-2.5 text-left text-sm font-semibold text-[#087fae] transition-colors hover:bg-[#d8eff7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087fae]"
+            >
+              <QrCode className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Scan / Register</span>
+            </button>
+          </div>
+        )}
 
         <div>
           <p className="px-3 pb-1.5 text-xs font-semibold tracking-wide text-slate-500">
             Data Management
           </p>
           <div className="space-y-1">
-            <button type="button" onClick={wrap(onDownloadTemplate)} className={navBtnClass}>
-              <FileSpreadsheet className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Download CSV Template</span>
-            </button>
-            <button type="button" onClick={wrap(onTriggerImportCsv)} className={navBtnClass}>
-              <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Import CSV</span>
-            </button>
+            {canWrite && (
+              <>
+                <button type="button" onClick={wrap(onDownloadTemplate)} className={navBtnClass}>
+                  <FileSpreadsheet className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Download CSV Template</span>
+                </button>
+                <button type="button" onClick={wrap(onTriggerImportCsv)} className={navBtnClass}>
+                  <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Import CSV</span>
+                </button>
+              </>
+            )}
             <button type="button" onClick={wrap(onExportCsv)} className={navBtnClass}>
               <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Export CSV</span>
@@ -104,17 +112,21 @@ function SidebarContent({
       </div>
 
       <div className="border-t border-slate-200 pt-4">
-        <p className="px-3 pb-1.5 text-xs font-semibold tracking-wide text-slate-500">
-          Reset
-        </p>
-        <button
-          type="button"
-          onClick={wrap(onRequestClearRegister)}
-          className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-        >
-          <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Clear Register</span>
-        </button>
+        {canWrite && (
+          <>
+            <p className="px-3 pb-1.5 text-xs font-semibold tracking-wide text-slate-500">
+              Reset
+            </p>
+            <button
+              type="button"
+              onClick={wrap(onRequestClearRegister)}
+              className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+            >
+              <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Clear Register</span>
+            </button>
+          </>
+        )}
         <p className="mt-2 px-3 text-xs text-slate-500 tabular-nums">
           {recordCount} {recordCount === 1 ? 'cylinder' : 'cylinders'} in register
         </p>

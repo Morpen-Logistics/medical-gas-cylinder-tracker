@@ -39,20 +39,23 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
+    function hospitalIsActive(hid) {
+      return exists(/databases/$(database)/documents/hospitals/$(hid)) &&
+        get(/databases/$(database)/documents/hospitals/$(hid)).data.active == true;
+    }
+
     function isApprovedHospitalUser() {
       return hasUserProfile() &&
         userProfile().active == true &&
         userProfile().role == 'hospital_user' &&
-        isValidId(userProfile().hospitalId);
+        userProfile().accountType in ['hospital_mobile_writer', 'hospital_pc_viewer'] &&
+        request.auth.token.firebase.sign_in_provider == 'password' &&
+        isValidId(userProfile().hospitalId) &&
+        hospitalIsActive(userProfile().hospitalId);
     }
 
     function userHospitalId() {
       return userProfile().hospitalId;
-    }
-
-    function hospitalIsActive(hid) {
-      return exists(/databases/$(database)/documents/hospitals/$(hid)) &&
-        get(/databases/$(database)/documents/hospitals/$(hid)).data.active == true;
     }
 
     // ---------- Entity Validation Blueprints ----------
@@ -81,11 +84,13 @@ service cloud.firestore {
 
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'hospitalId', 'hospitalName', 'province', 'district', 'active', 'createdAt', 'updatedAt', 'approvedBy']) &&
-        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'hospitalId', 'hospitalName', 'province', 'district', 'active', 'createdAt', 'updatedAt', 'approvedBy']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'accountType', 'hospitalId', 'hospitalName', 'province', 'district', 'active', 'createdAt', 'updatedAt', 'approvedBy']) &&
         isValidId(data.uid) &&
         data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
         data.role in ['hospital_user', 'national_admin'] &&
+        (!('accountType' in data) ||
+          data.accountType in ['hospital_mobile_writer', 'hospital_pc_viewer']) &&
         isValidId(data.hospitalId) &&
         data.hospitalName is string && data.hospitalName.size() >= 1 && data.hospitalName.size() <= 160 &&
         data.province is string && data.province.size() >= 1 && data.province.size() <= 80 &&
@@ -299,10 +304,7 @@ service cloud.firestore {
         incoming().updatedByUid == request.auth.uid &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
-        (
-          isAdmin() ||
-          (isApprovedHospitalUser() && incoming().hospitalId == userHospitalId())
-        ) &&
+        isAdmin() &&
         hospitalIsActive(incoming().hospitalId);
       allow update: if isSignedIn() &&
         isValidId(cylinderDocId) &&
@@ -313,28 +315,8 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedByUid == request.auth.uid &&
         incoming().updatedAt == request.time &&
-        (
-          isAdmin() ||
-          (
-            isApprovedHospitalUser() &&
-            existing().hospitalId == userHospitalId() &&
-            hospitalIsActive(existing().hospitalId) &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'hospitalName', 'barcode_qr', 'serial_number', 'owner', 'gas_type', 'source',
-              'cylinder_size', 'working_pressure', 'oxygen_volume_l', 'remaining_oxygen_volume_l',
-              'province', 'district', 'facility', 'department_ward', 'service_point',
-              'content_status', 'operational_status', 'physical_condition',
-              'manufacture_date', 'last_hydrostatic_test', 'next_test_due',
-              'valve_type', 'notes', 'operator_initials', 'date_scanned', 'last_updated',
-              'movement_started_date', 'movement_returned_date', 'movement_history',
-              'updatedByUid', 'updatedAt'
-            ])
-          )
-        );
-      allow delete: if isValidId(cylinderDocId) && (
-        isAdmin() ||
-        (isApprovedHospitalUser() && existing().hospitalId == userHospitalId() && hospitalIsActive(existing().hospitalId))
-      );
+        isAdmin();
+      allow delete: if isValidId(cylinderDocId) && isAdmin();
     }
   }
 }

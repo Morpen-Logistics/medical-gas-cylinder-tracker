@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Check, Plus, RefreshCw, Shield, X } from 'lucide-react';
+import { Copy, Plus, RefreshCw, Shield, X } from 'lucide-react';
 import { PROVINCE_NAMES } from '../domain/constants';
 import { canonicalProvince, getProvinceCode } from '../domain/cylinderLogic';
 import {
-  approveHospitalAccessRequest,
   createOrToggleHospital,
+  deleteHospitalAccount,
   fetchAdminAccessData,
+  fetchHospitalAccounts,
+  provisionHospitalAccount,
   reassignHospitalUser,
   rejectHospitalAccessRequest,
+  resetHospitalAccountPassword,
   removeUserProfile,
   setHospitalUserActive,
-  toHospitalId,
   type AccessRequestDoc,
+  type HospitalAccountDoc,
   type HospitalDoc,
   type UserProfileDoc,
 } from '../domain/firebaseSync';
@@ -23,7 +26,12 @@ interface AdminAccessModalProps {
   onNotify: (msg: string) => void;
 }
 
-type AdminTab = 'requests' | 'users' | 'hospitals';
+type AdminTab = 'requests' | 'users' | 'hospitals' | 'accounts';
+type CredentialLine = {
+  label: string;
+  email: string;
+  temporaryPassword: string;
+};
 
 export function AdminAccessModal({
   open,
@@ -35,13 +43,20 @@ export function AdminAccessModal({
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [accountError, setAccountError] = useState('');
 
   const [requests, setRequests] = useState<AccessRequestDoc[]>([]);
   const [users, setUsers] = useState<UserProfileDoc[]>([]);
   const [hospitals, setHospitals] = useState<HospitalDoc[]>([]);
+  const [accounts, setAccounts] = useState<HospitalAccountDoc[]>([]);
+  const [accountHospitalId, setAccountHospitalId] = useState('');
+  const [androidEmail, setAndroidEmail] = useState('');
+  const [pcEmail, setPcEmail] = useState('');
+  const [issuedCredentials, setIssuedCredentials] = useState<{
+    hospitalName: string;
+    credentials: CredentialLine[];
+  } | null>(null);
 
-  // Per-request assignment overrides
-  const [reqHospitalSelect, setReqHospitalSelect] = useState<Record<string, string>>({});
   // Per-user hospital reassignment
   const [userHospitalSelect, setUserHospitalSelect] = useState<Record<string, string>>({});
 
@@ -54,7 +69,12 @@ export function AdminAccessModal({
     setLoading(true);
     setErrorMsg('');
     try {
-      const data = await fetchAdminAccessData();
+      const [data, accountResult] = await Promise.all([
+        fetchAdminAccessData(),
+        fetchHospitalAccounts()
+          .then((value) => ({ value }))
+          .catch((error: unknown) => ({ error })),
+      ]);
       setRequests(
         [...data.requests].sort((a, b) => {
           if (a.status === 'pending' && b.status !== 'pending') return -1;
@@ -68,6 +88,20 @@ export function AdminAccessModal({
       setHospitals(
         [...data.hospitals].sort((a, b) => a.name.localeCompare(b.name))
       );
+      if ('value' in accountResult) {
+        setAccounts(accountResult.value);
+        setAccountError('');
+      } else {
+        setAccounts([]);
+        setAccountError(
+          accountResult.error instanceof Error
+            ? accountResult.error.message
+            : 'Could not load shared hospital accounts.'
+        );
+      }
+      setAccountHospitalId((current) =>
+        current || data.hospitals.find((hospital) => hospital.active)?.hospitalId || ''
+      );
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : 'Unable to load hospital access records.'
@@ -76,6 +110,10 @@ export function AdminAccessModal({
       setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (!open) setIssuedCredentials(null);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -102,39 +140,6 @@ export function AdminAccessModal({
   );
 
   if (!open) return null;
-
-  const handleApprove = async (req: AccessRequestDoc) => {
-    setBusyId(req.uid);
-    setErrorMsg('');
-    try {
-      const selectedHospitalId = reqHospitalSelect[req.uid] || '__new__';
-      const existingHosp = hospitals.find((h) => h.hospitalId === selectedHospitalId);
-
-      const hospitalName = existingHosp ? existingHosp.name : req.requestedFacility;
-      const hospitalId = existingHosp
-        ? existingHosp.hospitalId
-        : toHospitalId(req.requestedFacility);
-      const province = existingHosp
-        ? existingHosp.province
-        : canonicalProvince(req.requestedProvince);
-      const district = existingHosp ? existingHosp.district : req.requestedDistrict;
-
-      await approveHospitalAccessRequest({
-        adminUid,
-        request: req,
-        hospitalId,
-        hospitalName,
-        province,
-        district,
-      });
-      onNotify(`Approved ${req.email} for ${hospitalName}.`);
-      await loadData();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Approval failed.');
-    } finally {
-      setBusyId('');
-    }
-  };
 
   const handleReject = async (req: AccessRequestDoc) => {
     setBusyId(req.uid);
@@ -167,6 +172,12 @@ export function AdminAccessModal({
   };
 
   const handleReassignUser = async (u: UserProfileDoc) => {
+    if (
+      u.accountType === 'hospital_mobile_writer' ||
+      u.accountType === 'hospital_pc_viewer'
+    ) {
+      return;
+    }
     const targetId = userHospitalSelect[u.uid] || u.hospitalId;
     const target = hospitals.find((h) => h.hospitalId === targetId);
     if (!target || target.hospitalId === u.hospitalId) return;
@@ -188,13 +199,115 @@ export function AdminAccessModal({
     setBusyId(u.uid);
     setErrorMsg('');
     try {
-      await removeUserProfile(u.uid);
-      onNotify(`Removed hospital access profile for ${u.email}.`);
+      if (
+        u.accountType === 'hospital_mobile_writer' ||
+        u.accountType === 'hospital_pc_viewer'
+      ) {
+        await deleteHospitalAccount(u.hospitalId);
+        onNotify(`Deleted the Android and PC logins for ${u.hospitalName}.`);
+      } else {
+        await removeUserProfile(u.uid);
+        onNotify(`Removed hospital access profile for ${u.email}.`);
+      }
       await loadData();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Could not remove user.');
     } finally {
       setBusyId('');
+    }
+  };
+
+  const handleProvisionAccount = async (event: FormEvent) => {
+    event.preventDefault();
+    setAccountError('');
+    setIssuedCredentials(null);
+    if (!accountHospitalId || !androidEmail.trim() || !pcEmail.trim()) {
+      setAccountError('Select a hospital and enter separate Android and PC login emails.');
+      return;
+    }
+
+    setBusyId('__hospital_account__');
+    try {
+      const credentials = await provisionHospitalAccount(
+        accountHospitalId,
+        androidEmail.trim(),
+        pcEmail.trim()
+      );
+      setIssuedCredentials({
+        hospitalName: credentials.hospitalName,
+        credentials: [
+          {
+            label: 'Android uploader',
+            ...credentials.credentials.android,
+          },
+          {
+            label: 'PC viewer',
+            ...credentials.credentials.pc,
+          },
+        ],
+      });
+      setAndroidEmail('');
+      setPcEmail('');
+      onNotify(`Created Android and PC logins for ${credentials.hospitalName}.`);
+      await loadData();
+    } catch (error) {
+      setAccountError(
+        error instanceof Error ? error.message : 'Could not create the hospital login.'
+      );
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const handleResetAccountPassword = async (
+    account: HospitalAccountDoc,
+    accountType: 'hospital_mobile_writer' | 'hospital_pc_viewer'
+  ) => {
+    setBusyId(`password:${account.hospitalId}:${accountType}`);
+    setAccountError('');
+    setIssuedCredentials(null);
+    try {
+      const credential = await resetHospitalAccountPassword(
+        account.hospitalId,
+        accountType
+      );
+      setIssuedCredentials({
+        hospitalName: credential.hospitalName,
+        credentials: [
+          {
+            label:
+              accountType === 'hospital_mobile_writer'
+                ? 'Android uploader'
+                : 'PC viewer',
+            email: credential.email,
+            temporaryPassword: credential.temporaryPassword,
+          },
+        ],
+      });
+      onNotify(`Generated a new password for ${credential.email}.`);
+    } catch (error) {
+      setAccountError(
+        error instanceof Error ? error.message : 'Could not reset the hospital password.'
+      );
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const handleCopyCredentials = async () => {
+    if (!issuedCredentials) return;
+    try {
+      await navigator.clipboard.writeText(
+        issuedCredentials.credentials
+          .map(
+            (credential) =>
+              `${credential.label} email: ${credential.email}\nPassword: ${credential.temporaryPassword}`
+          )
+          .join('\n\n')
+      );
+      onNotify('Hospital login credentials copied to the clipboard.');
+    } catch {
+      setAccountError('Clipboard access was denied. Copy the email and password manually.');
     }
   };
 
@@ -279,7 +392,7 @@ export function AdminAccessModal({
                 National Administrator — Hospital Access Control
               </h2>
               <p className="text-xs text-slate-300">
-                Approve hospital clients, assign facilities, and manage active access
+                Create hospital logins, manage active access, and review legacy requests
               </p>
             </div>
           </div>
@@ -339,6 +452,17 @@ export function AdminAccessModal({
           >
             Hospitals ({hospitals.length})
           </button>
+          <button
+            type="button"
+            onClick={() => setTab('accounts')}
+            className={`cursor-pointer border-b-2 px-4 py-2 text-xs font-semibold transition-colors ${
+              tab === 'accounts'
+                ? 'border-[#087fae] text-[#087fae]'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Hospital Logins ({accounts.length})
+          </button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-5">
@@ -350,27 +474,33 @@ export function AdminAccessModal({
               {errorMsg}
             </div>
           )}
+          {accountError && tab === 'accounts' && (
+            <div
+              role="alert"
+              className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800"
+            >
+              {accountError}
+            </div>
+          )}
 
           {loading ? (
             <p className="py-8 text-center text-sm text-slate-500">
               Loading access records...
             </p>
           ) : tab === 'requests' ? (
-            requests.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-500">
-                No hospital access requests have been submitted yet.
+            <div className="space-y-3">
+              <p className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-950">
+                New access is issued as separate Android uploader and PC viewer logins
+                from the Hospital Logins tab. Legacy Google requests cannot be approved
+                as these new hospital accounts.
               </p>
-            ) : (
-              <div className="space-y-3">
-                {requests.map((req) => {
+              {requests.length === 0 ? (
+                <p className="py-8 text-center text-sm text-slate-500">
+                  No legacy access requests are stored.
+                </p>
+              ) : (
+                requests.map((req) => {
                   const isBusy = busyId === req.uid;
-                  const matchingHosp = hospitals.find(
-                    (h) => h.hospitalId === toHospitalId(req.requestedFacility)
-                  );
-                  const currentSelect =
-                    reqHospitalSelect[req.uid] ??
-                    (matchingHosp ? matchingHosp.hospitalId : '__new__');
-
                   return (
                     <div
                       key={req.uid}
@@ -406,62 +536,25 @@ export function AdminAccessModal({
                         </div>
 
                         {req.status === 'pending' && (
-                          <div className="flex flex-col gap-2 sm:items-end">
-                            <select
-                              aria-label={`Assign hospital for ${req.email}`}
-                              value={currentSelect}
-                              onChange={(e) =>
-                                setReqHospitalSelect((p) => ({
-                                  ...p,
-                                  [req.uid]: e.target.value,
-                                }))
-                              }
-                              className={inputClass}
-                            >
-                              <option value="__new__">
-                                Create / Use &quot;{req.requestedFacility}&quot;
-                              </option>
-                              {hospitals.map((h) => (
-                                <option key={h.hospitalId} value={h.hospitalId}>
-                                  {h.name} ({h.province})
-                                </option>
-                              ))}
-                            </select>
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => void handleReject(req)}
-                                className="cursor-pointer rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-                              >
-                                Decline
-                              </button>
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() =>
-                                  void handleApprove({
-                                    ...req,
-                                  })
-                                }
-                                className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#087fae] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#066990] disabled:opacity-50"
-                              >
-                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>{isBusy ? 'Saving...' : 'Approve'}</span>
-                              </button>
-                            </div>
-                          </div>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleReject(req)}
+                            className="cursor-pointer rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                          >
+                            {isBusy ? 'Closing...' : 'Close Legacy Request'}
+                          </button>
                         )}
                       </div>
                     </div>
                   );
-                })}
-              </div>
-            )
+                })
+              )}
+            </div>
           ) : tab === 'users' ? (
             hospitalUsers.length === 0 ? (
               <p className="py-8 text-center text-sm text-slate-500">
-                No hospital staff accounts have been approved yet.
+                No hospital login accounts have been created yet.
               </p>
             ) : (
               <div className="space-y-3">
@@ -499,32 +592,37 @@ export function AdminAccessModal({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        <select
-                          aria-label={`Reassign hospital for ${u.email}`}
-                          value={selectedHosp}
-                          onChange={(e) =>
-                            setUserHospitalSelect((p) => ({
-                              ...p,
-                              [u.uid]: e.target.value,
-                            }))
-                          }
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
-                        >
-                          {hospitals.map((h) => (
-                            <option key={h.hospitalId} value={h.hospitalId}>
-                              {h.name}
-                            </option>
-                          ))}
-                        </select>
-                        {selectedHosp !== u.hospitalId && (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => void handleReassignUser(u)}
-                            className="cursor-pointer rounded-lg bg-[#087fae] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#066990]"
-                          >
-                            Move
-                          </button>
+                        {u.accountType !== 'hospital_mobile_writer' &&
+                          u.accountType !== 'hospital_pc_viewer' && (
+                          <>
+                            <select
+                              aria-label={`Reassign hospital for ${u.email}`}
+                              value={selectedHosp}
+                              onChange={(e) =>
+                                setUserHospitalSelect((p) => ({
+                                  ...p,
+                                  [u.uid]: e.target.value,
+                                }))
+                              }
+                              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                            >
+                              {hospitals.map((h) => (
+                                <option key={h.hospitalId} value={h.hospitalId}>
+                                  {h.name}
+                                </option>
+                              ))}
+                            </select>
+                            {selectedHosp !== u.hospitalId && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleReassignUser(u)}
+                                className="cursor-pointer rounded-lg bg-[#087fae] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#066990]"
+                              >
+                                Move
+                              </button>
+                            )}
+                          </>
                         )}
                         <button
                           type="button"
@@ -540,7 +638,10 @@ export function AdminAccessModal({
                           onClick={() => void handleRemoveUser(u)}
                           className="cursor-pointer rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
                         >
-                          Remove
+                          {u.accountType === 'hospital_mobile_writer' ||
+                          u.accountType === 'hospital_pc_viewer'
+                            ? 'Delete Hospital Logins'
+                            : 'Remove Profile'}
                         </button>
                       </div>
                     </div>
@@ -548,7 +649,7 @@ export function AdminAccessModal({
                 })}
               </div>
             )
-          ) : (
+          ) : tab === 'hospitals' ? (
             <div className="space-y-5">
               <form
                 onSubmit={handleAddHospital}
@@ -632,6 +733,158 @@ export function AdminAccessModal({
                       >
                         {h.active ? 'Active (Deactivate)' : 'Inactive (Activate)'}
                       </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-5">
+              <div className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-950">
+                Create separate Firebase email/password logins for Android uploading and
+                PC viewing.                 The generated passwords are shown only once; deliver each
+                credential set only to its intended users.
+              </div>
+              <form
+                onSubmit={handleProvisionAccount}
+                className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2"
+              >
+                <select
+                  value={accountHospitalId}
+                  onChange={(event) => setAccountHospitalId(event.target.value)}
+                  className={inputClass}
+                  required
+                >
+                  <option value="">Select active hospital</option>
+                  {hospitals
+                    .filter((hospital) => hospital.active)
+                    .map((hospital) => (
+                      <option key={hospital.hospitalId} value={hospital.hospitalId}>
+                        {hospital.name}
+                      </option>
+                    ))}
+                </select>
+                <input
+                  type="email"
+                  value={androidEmail}
+                  onChange={(event) => setAndroidEmail(event.target.value)}
+                  placeholder="Android uploader email"
+                  className={inputClass}
+                  required
+                />
+                <input
+                  type="email"
+                  value={pcEmail}
+                  onChange={(event) => setPcEmail(event.target.value)}
+                  placeholder="PC viewer email"
+                  className={inputClass}
+                  required
+                />
+                <button
+                  type="submit"
+                  disabled={
+                    busyId === '__hospital_account__' ||
+                    !accountHospitalId ||
+                    accounts.some((account) => account.hospitalId === accountHospitalId)
+                  }
+                  className="inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-[#087fae] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#066990] disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-2"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {busyId === '__hospital_account__'
+                      ? 'Creating...'
+                      : 'Create Hospital Login'}
+                  </span>
+                </button>
+              </form>
+
+              {issuedCredentials && (
+                <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-950">
+                  <p className="font-bold">
+                    Credentials for {issuedCredentials.hospitalName}
+                  </p>
+                  {issuedCredentials.credentials.map((credential) => (
+                    <div key={credential.label} className="mt-3 border-t border-emerald-200 pt-2">
+                      <p className="text-xs font-semibold">{credential.label}</p>
+                      <p className="mt-1 text-xs">
+                        Email: <span className="font-mono">{credential.email}</span>
+                      </p>
+                      <p className="mt-1 text-xs">
+                        Generated password:{' '}
+                        <span className="break-all font-mono font-bold">
+                          {credential.temporaryPassword}
+                        </span>
+                      </p>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyCredentials()}
+                    className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    Copy credentials
+                  </button>
+                </div>
+              )}
+
+              {accounts.length === 0 ? (
+                <p className="py-6 text-center text-sm text-slate-500">
+                  No paired Android and PC hospital logins have been created yet.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {accounts.map((account) => (
+                    <div
+                      key={account.hospitalId}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5"
+                    >
+                      <div>
+                        <p className="text-sm font-bold text-[#0b3046]">
+                          {account.hospitalName}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-600">
+                          Android: {account.androidEmail} ·{' '}
+                          {account.androidActive ? 'Active' : 'Suspended'}
+                        </p>
+                        <p className="text-xs text-slate-600">
+                          PC: {account.pcEmail} · {account.pcActive ? 'Active' : 'Suspended'}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={
+                            busyId ===
+                            `password:${account.hospitalId}:hospital_mobile_writer`
+                          }
+                          onClick={() =>
+                            void handleResetAccountPassword(
+                              account,
+                              'hospital_mobile_writer'
+                            )
+                          }
+                          className="cursor-pointer rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                        >
+                          Reset Android Password
+                        </button>
+                        <button
+                          type="button"
+                          disabled={
+                            busyId ===
+                            `password:${account.hospitalId}:hospital_pc_viewer`
+                          }
+                          onClick={() =>
+                            void handleResetAccountPassword(
+                              account,
+                              'hospital_pc_viewer'
+                            )
+                          }
+                          className="cursor-pointer rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                        >
+                          Reset PC Password
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>

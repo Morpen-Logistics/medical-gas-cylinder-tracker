@@ -797,18 +797,27 @@ button,input,select,textarea{font:inherit}
   </div>
 
   <div class="auth-card" id="authSignInBox" style="display:none">
-    <h1>Sign-In</h1>
+    <h1>Hospital Sign-In</h1>
     <p class="auth-sub">
-      Sign in with Google to sync cylinder scans automatically online whenever internet is available. Approved hospital staff access only their hospital's register; only the National Administrator views all hospitals.
+      Enter the shared email and password issued by the National Administrator. Cylinder scans upload automatically whenever internet is available.
     </p>
     <div class="alert-err" id="authErrorBox" style="display:none"></div>
-    <button type="button" class="btn primary" id="googleSignInBtn" style="width:100%;padding:11px 16px;font-size:14px">Sign in with Google</button>
+    <div class="field" style="margin-top:12px">
+      <label for="hospitalLoginEmail">Hospital login email</label>
+      <input id="hospitalLoginEmail" type="email" autocomplete="username" placeholder="hospital@example.org">
+    </div>
+    <div class="field" style="margin-top:10px">
+      <label for="hospitalLoginPassword">Password</label>
+      <input id="hospitalLoginPassword" type="password" autocomplete="current-password">
+    </div>
+    <button type="button" class="btn primary" id="hospitalPasswordSignInBtn" style="width:100%;margin-top:12px;padding:11px 16px;font-size:14px">Sign in to Hospital Register</button>
+    <button type="button" class="btn" id="googleSignInBtn" style="width:100%;margin-top:8px;padding:10px 16px;font-size:13px">National Administrator sign-in</button>
     <button type="button" class="btn" id="authInstallAppBtn" style="display:none;width:100%;margin-top:8px;padding:10px 16px;font-size:13px">Install App on Android</button>
     <div class="notice" id="authInstallGuide" style="display:none;margin-top:10px;text-align:left;font-size:12px">
       <strong>To install on Android:</strong> If you opened this link from WhatsApp, tap <strong>&#8942;</strong> (top right) &rarr; <strong>Open in Chrome</strong> first, then tap <strong>&#8942; &rarr; Install app</strong> (or <strong>Add to Home screen</strong>).
     </div>
     <p class="auth-sub" id="authWebViewHint" style="margin:12px 0 0;font-size:12px">
-      If Google Sign-In is blocked inside an in-app browser, tap &#8942; &rarr; Open in Chrome and install the app so your hospital session stays cached offline.
+      Hospital access is created by the National Administrator. Install the app in Chrome to keep the encrypted sign-in session available offline.
     </p>
   </div>
 
@@ -824,42 +833,14 @@ button,input,select,textarea{font:inherit}
   <div class="auth-card" id="authRequestBox" style="display:none">
     <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:8px">
       <div>
-        <h1 style="margin:0">Request Hospital Access</h1>
+        <h1 style="margin:0">Hospital Login Not Provisioned</h1>
         <p class="auth-sub" id="reqUserEmail" style="margin:4px 0 0"></p>
       </div>
       <button type="button" class="btn small" id="reqSignOutBtn">Sign Out</button>
     </div>
-    <div class="notice" id="reqPendingNotice" style="display:none;margin-bottom:12px">
-      Approval pending from the National Administrator. You can update your details below or tap Check Approval.
-    </div>
-    <div class="alert-err" id="reqRejectedNotice" style="display:none"></div>
-    <div class="alert-err" id="reqErrorBox" style="display:none"></div>
-    <div class="notice" id="reqSuccessBox" style="display:none;margin-bottom:12px;background:#ecfdf5;border-color:#a7f3d0;color:#065f46"></div>
-    <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
-      <div class="field">
-        <label for="reqFacility" class="required">Hospital / Health Facility Name</label>
-        <input id="reqFacility" placeholder="e.g. Port Moresby General Hospital">
-      </div>
-      <div class="auth-grid">
-        <div class="field">
-          <label for="reqProvince" class="required">Province</label>
-          <input id="reqProvince" list="reqProvinceOptions" placeholder="Select PNG province">
-          <datalist id="reqProvinceOptions"></datalist>
-        </div>
-        <div class="field">
-          <label for="reqDistrict" class="required">District</label>
-          <input id="reqDistrict" placeholder="District name">
-        </div>
-      </div>
-      <div class="field">
-        <label for="reqInitials" class="required">Operator Initials</label>
-        <input id="reqInitials" maxlength="10" class="mono" style="text-transform:uppercase" placeholder="e.g. JD">
-      </div>
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:6px">
-        <button type="button" class="btn" id="reqCheckApprovalBtn">Check Approval</button>
-        <button type="button" class="btn primary" id="reqSubmitBtn">Request Hospital Access</button>
-      </div>
-    </div>
+    <p class="auth-sub">
+      This account has no active National Admin-issued hospital login. Contact the National Administrator to receive the shared hospital email and password.
+    </p>
   </div>
 </section>
 
@@ -1265,7 +1246,7 @@ const $=id=>document.getElementById(id);
 const modal=$('registerModal'),toast=$('toast');
 let records=[],lastSyncedRecords=[],dashboardHidden=false,currentPage=1,editingId=null,movementRecordId=null;
 let stream=null,detector=null,scanning=false,rafId=null,toastTimer=null,lastPreviewUrl=null;
-let authReady=false,currentUser=null,isAdmin=false,userProfile=null,accessRequestDoc=null,authErrorMsg='';
+let authReady=false,currentUser=null,isAdmin=false,userProfile=null,authErrorMsg='';
 let fbApi=null,fbInitializing=false,cloudUnsub=null,flushingQueue=false,legacyLocalRecords=[];
 const PAGE_SIZE=25;
 const OTHER_PAIRS=[
@@ -1615,9 +1596,14 @@ function saveStore(){
     scoped.forEach(r=>nextMap.set(r._docId,r));
 
     const queue=readPendingQueue(currentUser.uid);
-    prevMap.forEach((_,docId)=>{
+    prevMap.forEach((previous,docId)=>{
       if(!nextMap.has(docId)){
-        queue[docId]={action:'delete',docId,updatedAt:Date.now()};
+        queue[docId]={
+          action:'delete',
+          docId,
+          hospitalId:previous._hospitalId||toHospitalId(previous.facility||'National'),
+          updatedAt:Date.now()
+        };
       }
     });
     nextMap.forEach((rec,docId)=>{
@@ -1905,7 +1891,6 @@ function render(){
 }
 
 /* ---------- Modal Form Setup & Sync ---------- */
-$('reqProvinceOptions').innerHTML=Object.keys(PROVINCE_CODES).map(x=>`<option value="${safe(x)}"></option>`).join('');
 $('entryProvinceOptions').innerHTML=Object.keys(PROVINCE_CODES).map(x=>`<option value="${safe(x)}"></option>`).join('');
 $('department').innerHTML=STANDARD_UNITS.map(x=>`<option value="${safe(x)}">${safe(x)}</option>`).join('');
 $('servicePoint').innerHTML='<option value="" disabled>Select destination</option>'+STANDARD_UNITS.map(x=>`<option value="${safe(x)}">${safe(x)}</option>`).join('');
@@ -2872,86 +2857,8 @@ function clampStr(v,maxLen,fallback=''){
   const s=String(v??fallback).trim();
   return s.length>maxLen?s.slice(0,maxLen):s;
 }
-function canonicalEnum(value,allowed,fallback){
-  const match=allowed.find(a=>a.toLowerCase()===String(value||'').trim().toLowerCase());
-  return match||fallback;
-}
-function sanitizeHistoryEvent(ev){
-  const out={
-    event_type:clampStr(ev.event_type||'Movement',40),
-    timestamp:clampStr(ev.timestamp||new Date().toISOString(),64),
-    from_location:clampStr(ev.from_location||'',120),
-    to_location:clampStr(ev.to_location||'',120),
-    operational_status:clampStr(ev.operational_status||'Delivery',40),
-    content_status:clampStr(ev.content_status||'Unknown',40),
-    physical_condition:clampStr(ev.physical_condition||'Serviceable',40),
-    operator_initials:clampStr(ev.operator_initials||'',20)
-  };
-  if(ev.remaining_oxygen_volume_l!==undefined&&ev.remaining_oxygen_volume_l!=='')out.remaining_oxygen_volume_l=Number(ev.remaining_oxygen_volume_l);
-  if(ev.measured_pressure_kpa!==undefined&&ev.measured_pressure_kpa!=='')out.measured_pressure_kpa=Number(ev.measured_pressure_kpa);
-  if(ev.tracking_cycle_id)out.tracking_cycle_id=clampStr(ev.tracking_cycle_id,100);
-  if(ev.tracking_state)out.tracking_state=clampStr(ev.tracking_state,40);
-  if(ev.serial_number!==undefined)out.serial_number=clampStr(ev.serial_number,120);
-  if(ev.transaction_id)out.transaction_id=clampStr(ev.transaction_id,160);
-  if(ev.notes!==undefined)out.notes=clampStr(ev.notes,1000);
-  if(ev.department_ward!==undefined)out.department_ward=clampStr(ev.department_ward,120);
-  if(ev.service_point!==undefined)out.service_point=clampStr(ev.service_point,120);
-  if(ev.changes&&typeof ev.changes==='object'&&!Array.isArray(ev.changes)){
-    const cleanChanges={};
-    Object.entries(ev.changes).forEach(([k,diff])=>{
-      if(diff&&typeof diff==='object'){
-        cleanChanges[clampStr(k,80)]={
-          from:typeof diff.from==='number'?diff.from:clampStr(diff.from??'',200),
-          to:typeof diff.to==='number'?diff.to:clampStr(diff.to??'',200)
-        };
-      }
-    });
-    out.changes=cleanChanges;
-  }
-  return out;
-}
-function serializeCylinderForFirestore(record,hospitalId,hospitalName,uid,serverTs){
-  const history=(Array.isArray(record.movement_history)?record.movement_history:[]).slice(-500).map(sanitizeHistoryEvent);
-  return {
-    hospitalId:clampStr(hospitalId,128),
-    hospitalName:clampStr(hospitalName||record.facility,160,'Health Facility'),
-    cylinder_id:clampStr(record.cylinder_id,64,'CYL-001'),
-    barcode_qr:clampStr(record.barcode_qr,160,record.cylinder_id||'UNKNOWN'),
-    serial_number:clampStr(record.serial_number,120),
-    owner:clampStr(record.owner,120),
-    gas_type:clampStr(record.gas_type,120),
-    source:clampStr(record.source,120),
-    cylinder_size:clampStr(record.cylinder_size,64,'G'),
-    working_pressure:clampStr(record.working_pressure,40),
-    oxygen_volume_l:(record.oxygen_volume_l===''||record.oxygen_volume_l===undefined)?'':clampStr(record.oxygen_volume_l,20),
-    remaining_oxygen_volume_l:(record.remaining_oxygen_volume_l===''||record.remaining_oxygen_volume_l===undefined)?'':clampStr(record.remaining_oxygen_volume_l,20),
-    province:clampStr(record.province,80,'Unknown'),
-    district:clampStr(record.district,80,'Unknown'),
-    facility:clampStr(record.facility||hospitalName,160,'Health Facility'),
-    department_ward:clampStr(record.department_ward,120),
-    service_point:clampStr(record.service_point,120),
-    content_status:canonicalEnum(record.content_status,['Full','Partially Full','Empty','Unknown'],'Unknown'),
-    operational_status:canonicalEnum(record.operational_status,['Delivery','Issued','Returned','Quarantined'],'Delivery'),
-    physical_condition:canonicalEnum(record.physical_condition,['Serviceable','Test/Inspection Required','Damaged','Condemned'],'Serviceable'),
-    manufacture_date:clampStr(record.manufacture_date,40),
-    last_hydrostatic_test:clampStr(record.last_hydrostatic_test,40),
-    next_test_due:clampStr(record.next_test_due,40),
-    valve_type:clampStr(record.valve_type,80),
-    notes:clampStr(record.notes,1000),
-    operator_initials:clampStr(record.operator_initials,20),
-    date_scanned:clampStr(record.date_scanned,64),
-    last_updated:clampStr(record.last_updated,64),
-    movement_started_date:clampStr(record.movement_started_date,40),
-    movement_returned_date:clampStr(record.movement_returned_date,40),
-    movement_history:history,
-    createdByUid:uid,
-    updatedByUid:uid,
-    createdAt:serverTs,
-    updatedAt:serverTs
-  };
-}
 function canAccessApp(){
-  return authReady&&!!currentUser&&(isAdmin||Boolean(userProfile&&userProfile.active));
+  return authReady&&!!currentUser&&(isAdmin||Boolean(userProfile&&userProfile.active&&userProfile.accountType==='hospital_mobile_writer'));
 }
 function readCachedAuthScope(){
   try{
@@ -2982,7 +2889,7 @@ function renderAuthState(){
   $('authLoadingBox').style.display=!authReady?'block':'none';
   $('authSignInBox').style.display=(authReady&&!currentUser)?'block':'none';
   $('authSuspendedBox').style.display=(authReady&&currentUser&&userProfile&&!userProfile.active)?'block':'none';
-  $('authRequestBox').style.display=(authReady&&currentUser&&!isAdmin&&(!userProfile))?'block':'none';
+  $('authRequestBox').style.display=(authReady&&currentUser&&!isAdmin&&(!userProfile||userProfile.accountType!=='hospital_mobile_writer'))?'block':'none';
 
   if($('authErrorBox')){
     $('authErrorBox').textContent=authErrorMsg||'';
@@ -2991,44 +2898,12 @@ function renderAuthState(){
   if(currentUser&&userProfile&&!userProfile.active){
     $('suspendedMsg').textContent=`Your account (${currentUser.email||''}) is currently inactive for ${userProfile.hospitalName}. Contact the National Administrator to reactivate access.`;
   }
-  if(currentUser&&!isAdmin&&!userProfile){
+  if(currentUser&&!isAdmin&&(!userProfile||userProfile.accountType!=='hospital_mobile_writer')){
     $('reqUserEmail').textContent='Signed in as '+(currentUser.email||'');
-    if(accessRequestDoc){
-      if(!$('reqFacility').value)$('reqFacility').value=accessRequestDoc.requestedFacility||'';
-      if(!$('reqProvince').value)$('reqProvince').value=accessRequestDoc.requestedProvince||'';
-      if(!$('reqDistrict').value)$('reqDistrict').value=accessRequestDoc.requestedDistrict||'';
-      if(!$('reqInitials').value)$('reqInitials').value=accessRequestDoc.operatorInitials||'';
-      $('reqPendingNotice').style.display=accessRequestDoc.status==='pending'?'block':'none';
-      if(accessRequestDoc.status==='rejected'){
-        $('reqRejectedNotice').textContent=accessRequestDoc.note||'Your previous access request was declined. Verify your hospital details and resubmit.';
-        $('reqRejectedNotice').style.display='block';
-      }else{
-        $('reqRejectedNotice').style.display='none';
-      }
-      $('reqSubmitBtn').textContent='Update Access Request';
-    }else{
-      $('reqPendingNotice').style.display='none';
-      $('reqRejectedNotice').style.display='none';
-      $('reqSubmitBtn').textContent='Request Hospital Access';
-    }
-  }
-}
-
-async function ensureHospitalDoc(hospitalId,name,province,district,uid){
-  if(!fbApi)return;
-  const ref=fbApi.doc(fbApi.db,'hospitals',hospitalId);
-  const snap=await fbApi.getDoc(ref);
-  if(!snap.exists()){
-    await fbApi.setDoc(ref,{
-      hospitalId:clampStr(hospitalId,128),
-      name:clampStr(name,160),
-      province:clampStr(province,80),
-      district:clampStr(district,80),
-      active:true,
-      createdBy:uid,
-      createdAt:fbApi.serverTimestamp(),
-      updatedAt:fbApi.serverTimestamp()
-    });
+    const message = userProfile&&userProfile.accountType==='hospital_pc_viewer'
+      ? 'This is a PC viewer login. Sign out and use the separate Android uploader credentials in the Android app.'
+      : 'This account has no active Android uploader access. Contact the National Administrator.';
+    $('reqUserEmail').textContent+=' · '+message;
   }
 }
 
@@ -3042,29 +2917,25 @@ async function flushPendingSyncQueue(){
   try{
     for(const [docId,item] of items){
       if(!navigator.onLine)break;
-      const ref=fbApi.doc(fbApi.db,'cylinders',docId);
-      if(item.action==='delete'){
-        await fbApi.deleteDoc(ref);
-        delete queue[docId];
-        writePendingQueue(currentUser.uid,queue);
-        uploaded++;
-      }else if(item.action==='upsert'&&item.record){
-        const hId=isAdmin?(item.hospitalId||toHospitalId(item.record.facility||'National')):userProfile.hospitalId;
-        const hName=isAdmin?(item.hospitalName||item.record.facility||'National'):userProfile.hospitalName;
-        if(isAdmin){
-          await ensureHospitalDoc(hId,hName,item.record.province||'National Capital District',item.record.district||'Unknown',currentUser.uid);
-        }
-        const snap=await fbApi.getDoc(ref);
-        const payload=serializeCylinderForFirestore(item.record,hId,hName,currentUser.uid,fbApi.serverTimestamp());
-        if(snap.exists()){
-          delete payload.hospitalId;
-          delete payload.cylinder_id;
-          delete payload.createdByUid;
-          delete payload.createdAt;
-          await fbApi.updateDoc(ref,payload);
-        }else{
-          await fbApi.setDoc(ref,payload);
-        }
+      if(item.action==='delete'||(item.action==='upsert'&&item.record)){
+        const hId=isAdmin?(item.hospitalId||toHospitalId(item.record?.facility||'National')):userProfile.hospitalId;
+        const tokenUser=fbApi.auth.currentUser;
+        if(!tokenUser)throw new Error('Your Android sign-in has expired. Sign in again to sync.');
+        const response=await fetch('/api/android/sync',{
+          method:'POST',
+          headers:{
+            'Authorization':'Bearer '+await tokenUser.getIdToken(),
+            'Content-Type':'application/json'
+          },
+          body:JSON.stringify({
+            action:item.action,
+            docId,
+            hospitalId:hId,
+            ...(item.action==='upsert'?{record:item.record}:{})
+          })
+        });
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(result.error||'Secure cloud sync failed.');
         delete queue[docId];
         writePendingQueue(currentUser.uid,queue);
         uploaded++;
@@ -3073,6 +2944,7 @@ async function flushPendingSyncQueue(){
     if(uploaded>0)say(`Synced ${uploaded} cylinder update${uploaded===1?'':'s'} online.`);
   }catch(err){
     console.error('Pending sync flush error:',err);
+    say((err&&err.message)?err.message:'Pending cylinder changes could not be uploaded.');
   }finally{
     flushingQueue=false;
   }
@@ -3080,7 +2952,7 @@ async function flushPendingSyncQueue(){
 
 async function refreshCloudIdentity(firebaseUser){
   if(!firebaseUser){
-    currentUser=null;isAdmin=false;userProfile=null;accessRequestDoc=null;authReady=true;
+    currentUser=null;isAdmin=false;userProfile=null;authReady=true;
     if(cloudUnsub){cloudUnsub();cloudUnsub=null}
     records=[];lastSyncedRecords=[];
     renderAuthState();render();
@@ -3116,14 +2988,6 @@ async function refreshCloudIdentity(firebaseUser){
       userProfile=null;
     }
 
-    if(!isAdmin&&(!userProfile||!userProfile.active)){
-      try{
-        const reqSnap=await fbApi.getDoc(fbApi.doc(fbApi.db,'access_requests',firebaseUser.uid));
-        accessRequestDoc=reqSnap.exists()?reqSnap.data():null;
-      }catch{accessRequestDoc=null}
-    }else{
-      accessRequestDoc=null;
-    }
     writeCachedAuthScope({uid:firebaseUser.uid,email:firebaseUser.email,isAdmin,userProfile});
   }catch(err){
     if(cached&&cached.uid===firebaseUser.uid&&(cached.isAdmin||cached.userProfile)){
@@ -3203,14 +3067,13 @@ async function initFirebaseCloud(){
     fbApi={
       app,db,auth,googleProvider,
       signInWithPopup:authMod.signInWithPopup,
+      signInWithEmailAndPassword:authMod.signInWithEmailAndPassword,
       signOut:authMod.signOut,
       collection:fsMod.collection,
       doc:fsMod.doc,
       getDoc:fsMod.getDoc,
       getDocFromServer:fsMod.getDocFromServer,
       setDoc:fsMod.setDoc,
-      updateDoc:fsMod.updateDoc,
-      deleteDoc:fsMod.deleteDoc,
       query:fsMod.query,
       where:fsMod.where,
       orderBy:fsMod.orderBy,
@@ -3230,9 +3093,9 @@ async function initFirebaseCloud(){
       isAdmin=Boolean(cached.isAdmin);
       userProfile=cached.userProfile||null;
       authReady=true;
-      loadStore();
+      if(canAccessApp())loadStore();
       renderAuthState();
-      render();
+      if(canAccessApp())render();
     }else{
       authReady=true;
       authErrorMsg='Internet connection required to sign in for the first time.';
@@ -3249,21 +3112,52 @@ $('googleSignInBtn').onclick=async()=>{
   renderAuthState();
   const api=await initFirebaseCloud();
   if(!api){
-    authErrorMsg='Connect to the internet to complete Google Sign-In.';
+    authErrorMsg='Connect to the internet to complete National Administrator sign-in.';
     return renderAuthState();
   }
   try{
     await api.signInWithPopup(api.auth,api.googleProvider);
   }catch(err){
-    authErrorMsg=(err&&err.message)?err.message:'Google Sign-In was canceled or blocked.';
+    authErrorMsg=(err&&err.message)?err.message:'National Administrator sign-in was canceled or blocked.';
     renderAuthState();
+  }
+};
+
+$('hospitalPasswordSignInBtn').onclick=async()=>{
+  authErrorMsg='';
+  renderAuthState();
+  const email=val('hospitalLoginEmail').toLowerCase();
+  const password=$('hospitalLoginPassword').value;
+  if(!email||!password){
+    authErrorMsg='Enter the hospital login email and password.';
+    return renderAuthState();
+  }
+  const api=await initFirebaseCloud();
+  if(!api){
+    authErrorMsg='Connect to the internet to sign in to the hospital account.';
+    return renderAuthState();
+  }
+  const button=$('hospitalPasswordSignInBtn');
+  button.disabled=true;
+  button.textContent='Signing In...';
+  try{
+    await api.signInWithEmailAndPassword(api.auth,email,password);
+    $('hospitalLoginPassword').value='';
+  }catch(err){
+    authErrorMsg=(err&&err.code==='auth/invalid-credential')
+      ?'The email or password is incorrect.'
+      :(err&&err.message)?err.message:'Could not sign in to the hospital account.';
+    renderAuthState();
+  }finally{
+    button.disabled=false;
+    button.textContent='Sign in to Hospital Register';
   }
 };
 
 async function performSignOut(){
   if(cloudUnsub){cloudUnsub();cloudUnsub=null}
   writeCachedAuthScope(null);
-  currentUser=null;isAdmin=false;userProfile=null;accessRequestDoc=null;records=[];lastSyncedRecords=[];
+  currentUser=null;isAdmin=false;userProfile=null;records=[];lastSyncedRecords=[];
   if(fbApi){try{await fbApi.signOut(fbApi.auth)}catch{}}
   renderAuthState();
   render();
@@ -3272,47 +3166,12 @@ $('topSignOutBtn').onclick=performSignOut;
 $('suspendedSignOutBtn').onclick=performSignOut;
 $('reqSignOutBtn').onclick=performSignOut;
 
-$('suspendedRefreshBtn').onclick=$('reqCheckApprovalBtn').onclick=async()=>{
+$('suspendedRefreshBtn').onclick=async()=>{
   const api=await initFirebaseCloud();
   if(api&&api.auth.currentUser){
     await refreshCloudIdentity(api.auth.currentUser);
-    if(canAccessApp())say('Hospital access approved!');
-    else say('Access status checked.');
-  }
-};
-
-$('reqSubmitBtn').onclick=async()=>{
-  const errEl=$('reqErrorBox'),okEl=$('reqSuccessBox');
-  errEl.style.display='none';okEl.style.display='none';
-  const fac=val('reqFacility'),prov=canonicalProvince(val('reqProvince')),dist=val('reqDistrict'),init=val('reqInitials').toUpperCase();
-  if(!fac||!prov||!dist||!init){errEl.textContent='Complete all hospital details and your operator initials.';errEl.style.display='block';return}
-  if(!getProvinceCode(prov)){errEl.textContent='Select or enter a recognised Papua New Guinea province.';errEl.style.display='block';return}
-  const api=await initFirebaseCloud();
-  if(!api||!currentUser){errEl.textContent='Internet connection required to submit request.';errEl.style.display='block';return}
-  try{
-    const ref=api.doc(api.db,'access_requests',currentUser.uid);
-    if(accessRequestDoc){
-      await api.updateDoc(ref,{
-        displayName:clampStr(currentUser.displayName||currentUser.email,120),
-        requestedFacility:clampStr(fac,160),requestedProvince:clampStr(prov,80),requestedDistrict:clampStr(dist,80),
-        operatorInitials:clampStr(init,16),status:'pending',updatedAt:api.serverTimestamp()
-      });
-    }else{
-      await api.setDoc(ref,{
-        uid:currentUser.uid,email:clampStr(currentUser.email,200),
-        displayName:clampStr(currentUser.displayName||currentUser.email,120),
-        requestedFacility:clampStr(fac,160),requestedProvince:clampStr(prov,80),requestedDistrict:clampStr(dist,80),
-        operatorInitials:clampStr(init,16),status:'pending',
-        createdAt:api.serverTimestamp(),updatedAt:api.serverTimestamp()
-      });
-    }
-    accessRequestDoc={uid:currentUser.uid,email:currentUser.email,displayName:currentUser.displayName||currentUser.email,requestedFacility:fac,requestedProvince:prov,requestedDistrict:dist,operatorInitials:init,status:'pending'};
-    renderAuthState();
-    okEl.textContent='Hospital access request submitted for National Administrator approval.';
-    okEl.style.display='block';
-  }catch(err){
-    errEl.textContent=(err&&err.message)?err.message:'Could not submit access request.';
-    errEl.style.display='block';
+    if(canAccessApp())say('Account status checked.');
+    else say('Account does not have active access.');
   }
 };
 

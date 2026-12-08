@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import { Menu } from 'lucide-react';
 import { AdminAccessModal } from './components/AdminAccessModal';
 import { AuthGate } from './components/AuthGate';
@@ -45,7 +51,6 @@ import {
   syncCylinderDeltaToFirestore,
   toCylinderDocId,
   toHospitalId,
-  type AccessRequestDoc,
   type CloudCylinderRecord,
   type UserProfileDoc,
 } from './domain/firebaseSync';
@@ -59,7 +64,6 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [profile, setProfile] = useState<UserProfileDoc | null>(null);
-  const [accessRequest, setAccessRequest] = useState<AccessRequestDoc | null>(null);
   const [authError, setAuthError] = useState('');
   const [fatalError, setFatalError] = useState<Error | null>(null);
   const [adminModalOpen, setAdminModalOpen] = useState(false);
@@ -110,7 +114,6 @@ export default function App() {
     if (!firebaseUser) {
       setIsAdmin(false);
       setProfile(null);
-      setAccessRequest(null);
       setAuthReady(true);
       return;
     }
@@ -123,7 +126,6 @@ export default function App() {
       );
       setIsAdmin(identity.isAdmin);
       setProfile(identity.profile);
-      setAccessRequest(identity.accessRequest);
     } catch (err) {
       setAuthError(
         err instanceof Error ? err.message : 'Unable to verify hospital account.'
@@ -142,7 +144,13 @@ export default function App() {
   }, [refreshIdentity]);
 
   const canAccessApp =
-    authReady && Boolean(user) && (isAdmin || Boolean(profile?.active));
+    authReady &&
+    Boolean(user) &&
+    (isAdmin ||
+      Boolean(
+        profile?.active &&
+          profile.accountType === 'hospital_pc_viewer'
+      ));
 
   useEffect(() => {
     if (!canAccessApp || !user) {
@@ -175,6 +183,26 @@ export default function App() {
     }
   }, []);
 
+  const handlePasswordSignIn = useCallback(async (email: string, password: string) => {
+    setAuthError('');
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String(err.code)
+          : '';
+      setAuthError(
+        code === 'auth/invalid-credential' || code === 'auth/user-not-found'
+          ? 'The email or password is incorrect.'
+          : err instanceof Error
+            ? err.message
+            : 'Could not sign in to the hospital account.'
+      );
+      throw err;
+    }
+  }, []);
+
   const handleSignOut = useCallback(async () => {
     await signOut(auth);
     setAdminModalOpen(false);
@@ -197,6 +225,10 @@ export default function App() {
   const persistRecords = useCallback(
     (nextRecords: CylinderRecord[], successMessage?: string): boolean => {
       if (!user) return false;
+      if (!isAdmin) {
+        notify('Hospital accounts can only upload cylinder changes from the Android app.');
+        return false;
+      }
       const prevSnapshot = recordsRef.current;
 
       const scopedNext: CloudCylinderRecord[] = nextRecords.map((r) => {
@@ -244,6 +276,10 @@ export default function App() {
 
   const handleUploadLegacyLocalRecords = useCallback(() => {
     if (!legacyLocalRecords.length) return;
+    if (!isAdmin) {
+      notify('Only the National Administrator can upload local records from the PC app.');
+      return;
+    }
     const existingIds = new Set(
       records.map((r) => `${norm(r.facility)}|${norm(r.cylinder_id)}`)
     );
@@ -336,19 +372,23 @@ export default function App() {
   }, [notify]);
 
   const handleOpenRegister = useCallback(() => {
+    if (!isAdmin) return;
     setFormModal({ open: true, mode: 'register', cylinderId: null });
-  }, []);
+  }, [isAdmin]);
 
   const handleOpenMove = useCallback((cylinderId: string) => {
+    if (!isAdmin) return;
     setFormModal({ open: true, mode: 'move', cylinderId });
-  }, []);
+  }, [isAdmin]);
 
   const handleOpenEdit = useCallback((cylinderId: string) => {
+    if (!isAdmin) return;
     setFormModal({ open: true, mode: 'edit', cylinderId });
-  }, []);
+  }, [isAdmin]);
 
   const handleDeleteCylinder = useCallback(
     (record: CylinderRecord) => {
+      if (!isAdmin) return;
       setConfirmState({
         open: true,
         title: `Delete ${record.cylinder_id}?`,
@@ -364,11 +404,12 @@ export default function App() {
         },
       });
     },
-    [records, persistRecords]
+    [records, isAdmin, persistRecords]
   );
 
   const handleDeleteLatestHistoryEvent = useCallback(
     (cylinderId: string, eventIndex: number) => {
+      if (!isAdmin) return;
       const target = records.find((r) => r.cylinder_id === cylinderId);
       if (!target) {
         notify('Cylinder record not found.');
@@ -451,7 +492,7 @@ export default function App() {
         },
       });
     },
-    [records, persistRecords, notify]
+    [records, isAdmin, persistRecords, notify]
   );
 
   const handleDownloadTemplate = useCallback(() => {
@@ -592,6 +633,10 @@ export default function App() {
 
   const handleCsvSelected = useCallback(
     (e: ChangeEvent<HTMLInputElement>) => {
+      if (!isAdmin) {
+        e.target.value = '';
+        return;
+      }
       const file = e.target.files?.[0];
       e.target.value = '';
       if (!file) return;
@@ -677,6 +722,7 @@ export default function App() {
   }, [records.length, notify]);
 
   const handleRequestClearRegister = useCallback(() => {
+    if (!isAdmin) return;
     if (!records.length) {
       setFilters(INITIAL_FILTERS);
       setCurrentPage(1);
@@ -725,12 +771,10 @@ export default function App() {
           authReady={authReady}
           user={user}
           profile={profile}
-          accessRequest={accessRequest}
           authError={authError}
-          onSignIn={handleSignIn}
+          onPasswordSignIn={handlePasswordSignIn}
+          onAdminSignIn={handleSignIn}
           onSignOut={handleSignOut}
-          onRefreshStatus={() => refreshIdentity(user)}
-          onRequestSubmitted={(nextReq) => setAccessRequest(nextReq)}
         />
       ) : (
         <>
@@ -745,6 +789,7 @@ export default function App() {
           <div className="mx-auto flex max-w-[1680px]">
             <SidebarNav
               recordCount={records.length}
+              canWrite={isAdmin}
               mobileOpen={mobileMenuOpen}
               onCloseMobile={() => setMobileMenuOpen(false)}
               onOpenRegister={handleOpenRegister}
@@ -768,7 +813,7 @@ export default function App() {
                   <p className="mt-1 text-sm text-slate-600">
                     {isAdmin
                       ? 'Viewing synced medical oxygen cylinder data across all registered hospitals.'
-                      : `Viewing and syncing medical oxygen cylinders assigned to ${
+                      : `Viewing medical oxygen cylinders assigned to ${
                           profile?.hospitalName || 'your hospital'
                         }.`}
                   </p>
@@ -801,13 +846,15 @@ export default function App() {
                     >
                       Dismiss
                     </button>
-                    <button
-                      type="button"
-                      onClick={handleUploadLegacyLocalRecords}
-                      className="cursor-pointer rounded-lg bg-[#087fae] px-3 py-1.5 font-semibold text-white hover:bg-[#066990]"
-                    >
-                      Upload Local Records
-                    </button>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={handleUploadLegacyLocalRecords}
+                        className="cursor-pointer rounded-lg bg-[#087fae] px-3 py-1.5 font-semibold text-white hover:bg-[#066990]"
+                      >
+                        Upload Local Records
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
@@ -828,6 +875,7 @@ export default function App() {
                 filteredRecords={filteredInventory}
                 filters={filters}
                 totalRecordCount={records.length}
+                canWrite={isAdmin}
                 onOpenRegister={handleOpenRegister}
               />
 
@@ -844,6 +892,7 @@ export default function App() {
                 onEdit={handleOpenEdit}
                 onHistory={(id) => setHistoryCylinderId(id)}
                 onDelete={handleDeleteCylinder}
+                canWrite={isAdmin}
               />
             </main>
           </div>
@@ -872,6 +921,7 @@ export default function App() {
             record={activeHistoryRecord}
             onClose={() => setHistoryCylinderId(null)}
             onDeleteLatestEvent={handleDeleteLatestHistoryEvent}
+            canDelete={isAdmin}
           />
 
           {isAdmin && user && (

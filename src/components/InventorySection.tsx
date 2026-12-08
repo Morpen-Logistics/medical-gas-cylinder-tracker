@@ -7,6 +7,7 @@ interface InventorySectionProps {
   filteredRecords: CylinderRecord[];
   filters: FilterState;
   totalRecordCount: number;
+  canWrite: boolean;
   onOpenRegister: () => void;
 }
 
@@ -14,6 +15,7 @@ export function InventorySection({
   filteredRecords,
   filters,
   totalRecordCount,
+  canWrite,
   onOpenRegister,
 }: InventorySectionProps) {
   const needsCustomSize =
@@ -145,15 +147,19 @@ export function InventorySection({
             No cylinders are currently saved in the local register.
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Scan or register a cylinder, or import a CSV dataset to populate facility inventory charts.
+            {canWrite
+              ? 'Scan or register a cylinder, or import a CSV dataset to populate facility inventory charts.'
+              : 'No cylinder records are available for this hospital yet.'}
           </p>
-          <button
-            type="button"
-            onClick={onOpenRegister}
-            className="mt-4 cursor-pointer rounded-lg bg-[#087fae] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#066990]"
-          >
-            Register First Cylinder
-          </button>
+          {canWrite && (
+            <button
+              type="button"
+              onClick={onOpenRegister}
+              className="mt-4 cursor-pointer rounded-lg bg-[#087fae] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#066990]"
+            >
+              Register First Cylinder
+            </button>
+          )}
         </div>
       ) : needsCustomSize ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-6 text-center text-sm text-amber-800">
