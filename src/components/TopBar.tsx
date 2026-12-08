@@ -24,7 +24,7 @@ export function TopBar({
           className="font-display flex items-center gap-2 whitespace-nowrap shrink-0 text-[13px] font-bold tracking-tight text-white sm:gap-3 sm:text-lg"
         >
           <CylinderPlaque />
-          <span>Medical Oxygen Cylinder Tracker</span>
+          <span>Medical Gas Cylinder Tracker</span>
         </a>
 
         <div className="flex items-center gap-3 sm:gap-5">
