@@ -21,9 +21,79 @@
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <style>
+      html,
+      body {
+        min-height: 100%;
+        margin: 0;
+      }
+
+      .app-bootstrap {
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        box-sizing: border-box;
+        background: #f8fafc;
+        color: #0b3046;
+        font-family: 'Public Sans', system-ui, sans-serif;
+      }
+
+      .app-bootstrap-card {
+        width: min(420px, 100%);
+        padding: 28px 24px;
+        text-align: center;
+        background: #ffffff;
+        border: 1px solid #dce4ea;
+        border-radius: 16px;
+        box-shadow: 0 10px 28px rgba(11, 48, 70, 0.08);
+      }
+
+      .app-bootstrap-spinner {
+        width: 30px;
+        height: 30px;
+        margin: 0 auto 16px;
+        border: 3px solid #d7e8ef;
+        border-top-color: #087fae;
+        border-radius: 50%;
+        animation: app-bootstrap-spin 0.8s linear infinite;
+      }
+
+      .app-bootstrap-title {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 700;
+      }
+
+      .app-bootstrap-message {
+        margin: 8px 0 0;
+        color: #526673;
+        font-size: 13px;
+      }
+
+      @keyframes app-bootstrap-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .app-bootstrap-spinner {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased selection:bg-sky-100 selection:text-sky-900">
-    <div id="root"></div>
+    <div id="root">
+      <main class="app-bootstrap" aria-live="polite">
+        <section class="app-bootstrap-card" aria-label="Loading Medical Gas Cylinder Tracker">
+          <div class="app-bootstrap-spinner" aria-hidden="true"></div>
+          <h1 class="app-bootstrap-title">Medical Gas Cylinder Tracker</h1>
+          <p class="app-bootstrap-message">Loading the secure account session…</p>
+        </section>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
