@@ -711,20 +711,29 @@ button,input,select,textarea{font:inherit}
 
 /* Responsive Breakpoints */
 @media(max-width:800px){
-  .layout{display:block}
-  .side{display:none;width:100%;border-right:0;border-bottom:1px solid var(--line);box-shadow:0 10px 24px rgba(15,23,42,.12)}
-  .side-sticky{position:static}
-  .side.mobile-open{display:block;max-height:70vh;overflow-y:auto}
-  .menu-toggle{display:inline-flex;align-items:center}
-  .top{flex-wrap:wrap;padding:8px 12px;gap:10px}
-  .search{order:3;flex-basis:100%;max-width:none}
+  /* Keep the dashboard navigation aligned like the PC layout on Android. */
+  .layout{display:flex;align-items:flex-start}
+  .side{display:block;width:196px;padding:12px 8px;box-shadow:none}
+  .side-sticky{position:sticky;top:58px}
+  .side.mobile-open{display:block;max-height:none;overflow:visible}
+  .menu-toggle{display:none}
+  .top{flex-wrap:nowrap;padding:7px 10px;gap:8px}
+  .top-left{flex:0 0 auto;gap:7px}
+  .search{order:initial;flex:1;min-width:120px;max-width:none}
+  .search input{padding:7px 9px;font-size:12px}
   .top-account-label{display:none}
-  .brand-title{font-size:15px}
-  .main{padding:14px 12px}
+  .brand-title{font-size:14px;max-width:170px}
+  .top-signout{padding:6px 8px;font-size:11px}
+  .main{padding:14px 10px;min-width:0;flex:1}
+  .side button{padding:8px 8px;font-size:12px}
+  .side small{padding-left:8px}
   .scanbox,.formgrid,.auth-grid{grid-template-columns:1fr}
 }
 @media(max-width:540px){
-  .brand-title{font-size:14px}
+  .side{width:184px}
+  .brand-title{font-size:13px;max-width:145px}
+  .plaque-outer{width:29px;height:38px}
+  .top-signout{padding:5px 6px;font-size:10px}
 }
 </style>
 </head>
