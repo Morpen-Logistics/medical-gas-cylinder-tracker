@@ -115,7 +115,7 @@ export function RegisterTable({
           </p>
           <p className="mt-1 text-xs text-slate-500">
             {totalRecords === 0
-              ? 'Use Scan / Register or Import CSV to begin logging cylinder movements.'
+              ? 'Use the Android app or import a CSV dataset to begin logging cylinder movements.'
               : 'Try broadening your search query, date range, or status filters.'}
           </p>
         </div>
